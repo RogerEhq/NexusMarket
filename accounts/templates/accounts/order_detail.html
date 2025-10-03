@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Detalles de la Orden #{{ order.id }}{% endblock %}
+
+{% block content %}
+<style>
+    .order-detail-container {
+        max-width: 900px;
+        margin: 2rem auto;
+        padding: 3rem;
+        background-color: #fff;
+        border-radius: 20px;
+        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.08);
+    }
+
+    .order-detail-container h1 {
+        font-size: 2.5rem;
+        color: var(--primary-color);
+        margin-bottom: 2rem;
+        text-align: center;
+    }
+
+    .order-summary {
+        font-size: 1.1rem;
+        color: #555;
+        margin-bottom: 2rem;
+        border-bottom: 2px solid #eee;
+        padding-bottom: 1rem;
+    }
+
+    .order-summary strong {
+        color: var(--text-color);
+    }
+
+    .items-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 2rem;
+        font-size: 1rem;
+    }
+
+    .items-table th, .items-table td {
+        padding: 1rem;
+        border-bottom: 1px solid #ddd;
+        text-align: left;
+    }
+
+    .items-table th {
+        background-color: #f5f5f5;
+        font-weight: 700;
+    }
+
+    .items-table td.total {
+        font-weight: 700;
+        color: var(--primary-color);
+        font-size: 1.2rem;
+    }
+
+    .back-btn {
+        display: inline-block;
+        padding: 0.8rem 1.5rem;
+        background-color: var(--primary-color);
+        color: white;
+        text-decoration: none;
+        border-radius: 8px;
+        transition: background-color 0.3s ease;
+    }
+
+    .back-btn:hover {
+        background-color: #005a66;
+    }
+</style>
+
+<div class="order-detail-container">
+    <h1>Detalles de la Orden #{{ order.id }}</h1>
+
+    <div class="order-summary">
+        <p><strong>Fecha de la Orden:</strong> {{ order.created_at|date:"F j, Y" }}</p>
+        <p><strong>Estado:</strong> {{ order.status }}</p>
+        <p><strong>Total Pagado:</strong> ${{ order.total_paid|floatformat:2 }}</p>
+    </div>
+
+    <h2>Productos en esta Orden</h2>
+
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th>Producto</th>
+                <th>Precio</th>
+                <th>Cantidad</th>
+                <th>Subtotal</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in order_items %}
+            <tr>
+                <td>{{ item.product.name }}</td>
+                <td>${{ item.price|floatformat:2 }}</td>
+                <td>{{ item.quantity }}</td>
+                <td>${{ item.subtotal|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+            <tr>
+                <td colspan="3" style="text-align: right; font-weight: bold;">Total:</td>
+                <td class="total">${{ order.total_paid|floatformat:2 }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div style="text-align: center;">
+        <a href="{% url 'orders:order_history' %}" class="back-btn">Volver a Mis Pedidos</a>
+    </div>
+</div>
+{% endblock %}

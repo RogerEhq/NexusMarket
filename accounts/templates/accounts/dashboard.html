@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% block title %}Mi Cuenta{% endblock %}
+
+{% block content %}
+    <style>
+        .dashboard-container {
+            max-width: 800px;
+            margin: 2rem auto;
+            padding: 3rem;
+            background-color: #fff;
+            border-radius: 20px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.1);
+        }
+        .dashboard-container h1 {
+            font-size: 2.8rem;
+            color: var(--primary-color);
+            margin-bottom: 2rem;
+        }
+        .dashboard-menu {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .dashboard-menu li {
+            margin-bottom: 1rem;
+        }
+        .dashboard-menu a {
+            display: block;
+            padding: 1.5rem 2rem;
+            background-color: #f9f9f9;
+            border-radius: 12px;
+            text-decoration: none;
+            color: #333;
+            font-size: 1.2rem;
+            font-weight: 600;
+            transition: background-color 0.3s ease-in-out;
+        }
+        .dashboard-menu a:hover {
+            background-color: var(--primary-color);
+            color: #fff;
+        }
+
+        /* Nuevos estilos para las direcciones de envío */
+        .address-section {
+            margin-top: 3rem;
+        }
+        .address-list {
+            list-style: none;
+            padding: 0;
+        }
+        .address-item {
+            background-color: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .address-item p {
+            margin: 0.5rem 0;
+            line-height: 1.5;
+        }
+        .address-item .address-title {
+            font-weight: 700;
+            color: var(--primary-color);
+            font-size: 1.1rem;
+        }
+        .no-addresses {
+            color: #888;
+            font-style: italic;
+        }
+    </style>
+
+    <div class="dashboard-container">
+        <h1>Hola, {{ user.first_name|default:user.username }}!</h1>
+        <p>Bienvenido a tu panel de control. Aquí puedes ver y gestionar tus pedidos y direcciones de envío.</p>
+
+        <ul class="dashboard-menu">
+            <li>
+                <a href="{% url 'orders:order_history' %}">Mis Pedidos</a>
+            </li>
+        </ul>
+
+        <hr>
+
+        <div class="address-section">
+            <h2>Mis Direcciones Guardadas</h2>
+            {% if shipping_addresses %}
+                <ul class="address-list">
+                    {% for address in shipping_addresses %}
+                        <li class="address-item">
+                            <p class="address-title">{{ address.full_name }}</p>
+                            <p>{{ address.street_address }}</p>
+                            <p>{{ address.city }}, {{ address.postal_code }}</p>
+                            <p>{{ address.country }}</p>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="no-addresses">No tienes direcciones de envío guardadas.</p>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

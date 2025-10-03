@@ -1,0 +1,251 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Catálogo de Productos{% endblock %}
+
+{% block content %}
+    <style>
+        /* Estilos específicos para la barra de búsqueda */
+        .search-form-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 3rem;
+        }
+
+        .search-form-container form {
+            display: flex;
+            width: 100%;
+            max-width: 600px;
+            border-radius: 999px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .search-form-container input[type="text"] {
+            flex-grow: 1;
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1rem;
+            outline: none;
+            background-color: #f7f7f7;
+            color: #333;
+        }
+
+        .search-form-container input[type="text"]::placeholder {
+            color: #aaa;
+        }
+
+        .search-form-container button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .search-form-container button:hover {
+            background-color: #005663;
+        }
+
+        /* Estilos específicos para la navegación de categorías */
+        .category-nav {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .category-nav a {
+            text-decoration: none;
+            color: #555;
+            font-size: 1.2rem;
+            font-weight: 600;
+            padding: 0.75rem 1.5rem;
+            border-radius: 999px;
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .category-nav a:hover,
+        .category-nav a.active {
+            background-color: var(--primary-color);
+            color: #ffffff;
+            border-color: var(--primary-color);
+        }
+
+        /* Estilos específicos para el título y la cuadrícula */
+        .page-title {
+            text-align: center;
+            font-size: 3rem;
+            color: var(--primary-color);
+            margin-bottom: 2.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: 800;
+        }
+
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 2rem;
+            padding: 2rem 0;
+        }
+
+        /* Estilo para cada tarjeta de producto */
+        .product-card {
+            background-color: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+            transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            text-align: center;
+            position: relative;
+        }
+
+        .product-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 16px;
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.2) 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 1;
+        }
+
+        .product-card:hover::before {
+            opacity: 1;
+        }
+
+        .product-card:hover {
+            transform: translateY(-10px) scale(1.03);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+        }
+
+        .product-card a {
+            text-decoration: none;
+            color: var(--text-color);
+            display: block;
+            position: relative;
+            z-index: 2;
+        }
+
+        .product-card img {
+            width: 100%;
+            height: 280px;
+            object-fit: cover;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .product-info {
+            padding: 1.5rem 1rem;
+        }
+
+        .product-info h3 {
+            font-size: 1.6rem;
+            margin: 0 0 0.5rem;
+            color: #2c3e50;
+            font-weight: 700;
+            transition: color 0.3s ease;
+        }
+
+        .product-card:hover .product-info h3 {
+            color: var(--secondary-color);
+        }
+
+        .product-category {
+            font-size: 1rem;
+            color: #777;
+            margin-top: -0.25rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .price-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .original-price {
+            font-size: 1.5rem;
+            color: #999;
+            text-decoration: line-through;
+            margin: 0;
+        }
+        .discounted-price {
+            font-size: 2rem;
+            font-weight: 800;
+            color: red; /* Color rojo para el precio con descuento */
+            margin: 0;
+        }
+        .normal-price {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--primary-color);
+            margin: 0;
+        }
+    </style>
+
+    <div class="search-form-container">
+        <form action="{% url 'store:search_results' %}" method="get">
+            <input type="text" name="q" placeholder="Buscar productos..." aria-label="Buscar productos">
+            <button type="submit">Buscar</button>
+        </form>
+    </div>
+
+    <nav class="category-nav">
+        <a href="{% url 'store:product_list' %}"
+           {% if not category %}class="active"{% endif %}>
+            Todos los productos
+        </a>
+        {% for cat in categories %}
+            <a href="{% url 'store:product_list_by_category' category_slug=cat.slug %}"
+               {% if cat == category %}class="active"{% endif %}>
+                {{ cat.name }}
+            </a>
+        {% endfor %}
+    </nav>
+
+    <h1 class="page-title">
+        {% if category %}
+            {{ category.name }}
+        {% else %}
+            Catálogo de Productos
+        {% endif %}
+    </h1>
+
+    <div class="product-grid">
+        {% for product in products %}
+        <div class="product-card">
+            <a href="{% url 'store:product_detail' product.pk %}">
+                <img src="{{ product.image.url }}" alt="{{ product.name }}">
+                <div class="product-info">
+                    <h3>{{ product.name }}</h3>
+                    {% if product.category %}
+                    <p class="product-category">Categoría: {{ product.category.name }}</p>
+                    {% endif %}
+
+                    <div class="price-container">
+                        {% if product.on_sale %}
+                            <p class="original-price">${{ product.price|floatformat:2 }}</p>
+                            <p class="discounted-price">${{ product.get_discounted_price|floatformat:2 }}</p>
+                        {% else %}
+                            <p class="normal-price">${{ product.price|floatformat:2 }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </a>
+        </div>
+        {% empty %}
+            <p>No hay productos disponibles en esta categoría.</p>
+        {% endfor %}
+    </div>
+{% endblock %}

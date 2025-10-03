@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}Iniciar Sesión{% endblock %}
+
+{% block content %}
+    <style>
+        .form-container {
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 2.5rem;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+
+        .form-container h1 {
+            font-size: 2rem;
+            margin-bottom: 2rem;
+            color: var(--text-color);
+        }
+
+        .form-container p {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-container input[type="text"],
+        .form-container input[type="password"] {
+            width: 100%;
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+            border: 1px solid var(--gray-medium);
+            border-radius: 4px;
+            box-sizing: border-box; /* Para que el padding no afecte el ancho */
+            font-size: 1rem;
+            transition: border-color 0.2s ease-in-out;
+        }
+
+        .form-container input[type="text"]:focus,
+        .form-container input[type="password"]:focus {
+            border-color: var(--primary-color);
+            outline: none;
+        }
+
+        .form-container button[type="submit"] {
+            width: 100%;
+            background-color: var(--primary-color);
+            border: none;
+            color: #fff;
+            padding: 1rem;
+            border-radius: 999px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out;
+        }
+
+        .form-container button[type="submit"]:hover {
+            background-color: #e54b4b; /* Color rojo de hover */
+        }
+    </style>
+
+    <div class="form-container">
+        <h1>Iniciar Sesión</h1>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit">Iniciar Sesión</button>
+        </form>
+    </div>
+{% endblock %}

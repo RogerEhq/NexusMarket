@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block title %}Historial de Pedidos{% endblock %}
+
+{% block content %}
+    <style>
+        .order-history-container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 3rem;
+            background-color: #fff;
+            border-radius: 20px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.1);
+        }
+        .order-history-container h1 {
+            font-size: 2.8rem;
+            color: var(--primary-color);
+            margin-bottom: 2rem;
+        }
+
+        /* Estilo para el contenedor con scroll */
+        .table-responsive {
+            overflow-x: auto;
+            overflow-y: auto; /* Agrega esta línea para el scroll vertical */
+            max-height: 300px; /* Define la altura máxima */
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .order-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 1.1rem;
+        }
+        .order-table th, .order-table td {
+            text-align: left;
+            padding: 1rem;
+            border-bottom: 1px solid #ddd;
+        }
+        .order-table th {
+            background-color: #f5f5f5;
+            color: #555;
+            font-weight: 700;
+        }
+        .order-table tr:hover {
+            background-color: #f1f1f1;
+        }
+        .order-detail-link {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: 600;
+        }
+    </style>
+
+    <div class="order-history-container">
+        <h1>Mis Pedidos</h1>
+        {% if orders %}
+            <div class="table-responsive"> <table class="order-table">
+                    <thead>
+                        <tr>
+                            <th>Número de Pedido</th>
+                            <th>Fecha</th>
+                            <th>Estado</th>
+                            <th>Total</th>
+                            <th>Detalles</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for order in orders %}
+                            <tr>
+                                <td>{{ order.id }}</td>
+                                <td>{{ order.created_at|date:"F j, Y" }}</td>
+                                <td>{{ order.status }}</td>
+                                <td>${{ order.total_paid|floatformat:2 }}</td>
+                                <td><a href="{% url 'orders:order_detail' order.id %}" class="order-detail-link">Ver detalles</a></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div> {% else %}
+            <p>Aún no has realizado ningún pedido.</p>
+        {% endif %}
+    </div>
+{% endblock %}

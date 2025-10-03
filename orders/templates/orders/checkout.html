@@ -1,0 +1,278 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Checkout{% endblock %}
+
+{% block content %}
+<style>
+    /* TU ESTILO CSS ORIGINAL - NO SE HA TOCADO */
+    .checkout-container {
+        max-width: 1000px;
+        margin: 2rem auto;
+        display: flex;
+        gap: 3rem;
+        align-items: flex-start;
+    }
+
+    .shipping-section {
+        flex: 1;
+        padding: 3.5rem;
+        background-color: #fff;
+        border-radius: 20px;
+        box-shadow: 0 15px 40px rgba(0,0,0,0.08);
+    }
+
+    .shipping-section h2 {
+        font-size: 2.2rem;
+        margin-top: 0;
+        margin-bottom: 2.5rem;
+        color: var(--primary-color);
+        font-weight: 800;
+    }
+
+    .shipping-section h3 {
+        font-size: 1.5rem;
+        color: #444;
+        margin-top: 2rem;
+        margin-bottom: 1.5rem;
+        border-bottom: 2px solid var(--gray-light);
+        padding-bottom: 0.5rem;
+    }
+
+    .address-list {
+        list-style: none;
+        padding: 0;
+        margin-bottom: 2rem;
+    }
+
+    .address-item {
+        display: flex;
+        align-items: center;
+        border: 2px solid transparent;
+        border-radius: 10px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+
+    .address-item:hover {
+        border-color: var(--secondary-color);
+        background-color: #fff8eb;
+    }
+
+    .address-item input[type="radio"] {
+        margin-right: 1.5rem;
+        cursor: pointer;
+    }
+
+    .address-item label {
+        flex-grow: 1;
+        cursor: pointer;
+        line-height: 1.5;
+    }
+
+    .address-item label strong {
+        font-size: 1.2rem;
+        color: var(--text-color);
+    }
+
+    .new-address-form p {
+        margin-bottom: 1rem;
+    }
+
+    .new-address-form input {
+        width: 100%;
+        padding: 0.8rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        box-sizing: border-box;
+    }
+
+    .btn {
+        background-color: var(--primary-color);
+        color: white;
+        padding: 0.8rem 1.5rem;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background-color 0.3s ease;
+    }
+
+    .btn:hover {
+        background-color: #005663;
+    }
+
+    .order-summary-section {
+        flex: 1;
+        padding: 3.5rem;
+        background-color: #f5f5f5;
+        border-radius: 20px;
+        box-shadow: 0 15px 40px rgba(0,0,0,0.08);
+        position: sticky;
+        top: 2rem;
+        width: 100%;
+    }
+
+    .order-summary-section h2 {
+        font-size: 2.2rem;
+        margin-top: 0;
+        margin-bottom: 2.5rem;
+        color: var(--primary-color);
+        font-weight: 800;
+    }
+
+    .summary-list {
+        list-style: none;
+        padding: 0;
+        margin-bottom: 2rem;
+    }
+
+    .summary-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.2rem;
+        font-size: 1.1rem;
+        color: #444;
+        padding-bottom: 0.8rem;
+        border-bottom: 1px solid #eee;
+    }
+
+    .summary-item span:first-child {
+        font-weight: 600;
+        color: #111;
+    }
+
+    .summary-line {
+        display: flex;
+        justify-content: space-between;
+        font-size: 1.2rem;
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+        color: #444;
+    }
+
+    .summary-total {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--text-color);
+        border-top: 4px solid var(--primary-color);
+        padding-top: 1.5rem;
+        margin-top: 2rem;
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .summary-total span:first-child {
+        color: #111;
+    }
+
+    .submit-button {
+        width: 100%;
+        background-color: var(--primary-color);
+        border: 2px solid var(--primary-color);
+        color: #fff;
+        padding: 1.2rem;
+        border-radius: 999px;
+        font-size: 1.2rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.3s ease-in-out;
+        margin-top: 2.5rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        text-decoration: none;
+        display: block;
+        text-align: center;
+    }
+
+    .submit-button:hover {
+        background-color: var(--secondary-color);
+        border-color: var(--secondary-color);
+        color: var(--text-color);
+        transform: translateY(-3px);
+        box-shadow: 0 8px 20px rgba(240, 193, 75, 0.3);
+    }
+
+    .btn-container {
+        margin-top: 1.5rem;
+        text-align: right;
+    }
+</style>
+
+<div class="checkout-container">
+    <div class="shipping-section">
+        <h2>Información de Envío</h2>
+
+        {% if saved_addresses %}
+        <form method="post" action="{% url 'orders:checkout' %}">
+            {% csrf_token %}
+            <h3>Selecciona una dirección guardada:</h3>
+            <ul class="address-list">
+                {% for address in saved_addresses %}
+                <li class="address-item">
+                    <input type="radio" name="shipping_address_id" id="address-{{ address.id }}" value="{{ address.id }}"
+                           {% if address.id|stringformat:"s" == request.session.shipping_address_id %}checked{% elif not request.session.shipping_address_id and forloop.first %}checked{% endif %}>
+                    <label for="address-{{ address.id }}">
+                        <strong>{{ address.full_name }}</strong><br>
+                        {{ address.street_address }}, {{ address.city }}<br>
+                        {{ address.state }}, {{ address.postal_code }}<br>
+                        {{ address.country }}
+                    </label>
+                </li>
+                {% endfor %}
+            </ul>
+            <div class="btn-container">
+                <button type="submit" class="btn">Continuar con esta Dirección</button>
+            </div>
+        </form>
+
+        <hr style="margin: 2rem 0;">
+        <h3>O agrega una nueva dirección:</h3>
+        {% endif %}
+
+        <form method="post" action="{% url 'orders:checkout' %}">
+            {% csrf_token %}
+            <div class="new-address-form">
+                {{ form.as_p }}
+                <div class="btn-container">
+                    <input type="hidden" name="add_new_address" value="true">
+                    <button type="submit" class="btn">Guardar y Usar</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="order-summary-section">
+        <h2>Resumen del Pedido</h2>
+        <ul class="summary-list">
+            {% for item in cart_items %}
+            <li class="summary-item">
+                <span>{{ item.product.name }} (x{{ item.quantity }})</span>
+                <span>${{ item.subtotal|floatformat:2 }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+
+        <div class="summary-line">
+            <span>Subtotal:</span>
+            <span>${{ subtotal_before_discount|floatformat:2 }}</span>
+        </div>
+
+        {% if coupon and discount > 0 %}
+            <div class="summary-line" style="color: red;">
+                <span>Descuento ({{ coupon.code }}):</span>
+                <span>-${{ discount|floatformat:2 }}</span>
+            </div>
+        {% endif %}
+
+        <div class="summary-total">
+            <span>Total</span>
+            <span>${{ total|floatformat:2 }}</span>
+        </div>
+
+        <a href="{% url 'orders:checkout' %}" class="submit-button">Proceder al Pago</a>
+    </div>
+</div>
+{% endblock %}

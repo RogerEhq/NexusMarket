@@ -1,0 +1,209 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ product.name }}{% endblock %}
+
+{% block content %}
+<style>
+    .product-detail-container {
+        max-width: 900px;
+        margin: 2rem auto;
+        background-color: #fff;
+        padding: 3rem;
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+        display: flex;
+        align-items: flex-start;
+        gap: 2rem;
+    }
+
+    .product-image-section {
+        flex: 1;
+        display: flex;
+        flex-direction: column; /* Cambiado a columna para la galería */
+        align-items: center;
+    }
+
+    .main-image {
+        max-width: 100%;
+        height: auto;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        margin-bottom: 1.5rem; /* Espacio para la galería de miniaturas */
+    }
+
+    .image-gallery {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .image-gallery img {
+        width: 80px;
+        height: 80px;
+        object-fit: cover;
+        border-radius: 8px;
+        border: 2px solid transparent;
+        cursor: pointer;
+        transition: border-color 0.3s ease;
+    }
+
+    .image-gallery img:hover, .image-gallery img.active {
+        border-color: var(--primary-color);
+    }
+
+    .product-info-section {
+        flex: 1.5;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .product-info-section h1 {
+        font-size: 2.8rem;
+        margin-top: 0;
+        margin-bottom: 0.5rem;
+        color: var(--text-color);
+        font-weight: 800;
+    }
+
+    .price-container {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .original-price {
+        font-size: 1.8rem;
+        color: #999;
+        text-decoration: line-through;
+        margin: 0;
+    }
+
+    .discounted-price {
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: red; /* Precio con descuento en rojo */
+        margin: 0;
+    }
+
+    .normal-price {
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: var(--primary-color);
+        margin: 0;
+    }
+
+    .product-info-section .stock {
+        font-size: 1.1rem;
+        color: #555;
+        margin-bottom: 2rem;
+        font-weight: 600;
+    }
+
+    .product-info-section .product-description {
+        font-size: 1rem;
+        line-height: 1.6;
+        color: #666;
+        margin-bottom: 2rem;
+        text-align: justify;
+    }
+
+    .add-to-cart-btn {
+        background-color: var(--secondary-color);
+        border: 2px solid var(--secondary-color);
+        color: var(--text-color);
+        font-weight: 700;
+        border-radius: 999px;
+        padding: 0.75rem 2.5rem;
+        cursor: pointer;
+        transition: all 0.3s ease-in-out;
+        font-size: 1.1rem;
+        text-decoration: none;
+        text-align: center;
+    }
+
+    .add-to-cart-btn:hover {
+        background-color: var(--primary-color);
+        border-color: var(--primary-color);
+        color: #fff;
+    }
+</style>
+
+<meta name="csrf-token" content="{{ csrf_token }}">
+<script src="https://unpkg.com/htmx.org@1.9.10"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const mainImage = document.getElementById('main-product-image');
+        const thumbnails = document.querySelectorAll('.image-gallery img');
+
+        // Asignar la clase 'active' a la primera miniatura al cargar la página
+        if (thumbnails.length > 0) {
+            thumbnails[0].classList.add('active');
+        }
+
+        thumbnails.forEach(thumbnail => {
+            thumbnail.addEventListener('click', function() {
+                // Eliminar la clase 'active' de todas las miniaturas
+                thumbnails.forEach(img => img.classList.remove('active'));
+
+                // Asignar la clase 'active' a la miniatura clickeada
+                this.classList.add('active');
+
+                // Cambiar la imagen principal
+                mainImage.src = this.src;
+            });
+        });
+    });
+
+    document.body.addEventListener('htmx:configRequest', function (event) {
+        event.detail.headers['X-CSRFToken'] = document.querySelector('meta[name="csrf-token"]').content;
+    });
+</script>
+
+<div class="product-detail-container">
+    <div class="product-image-section">
+        {% if product.images.all %}
+            <img id="main-product-image" src="{{ product.images.first.image.url }}" alt="{{ product.name }}" class="main-image">
+
+            <div class="image-gallery">
+                {% for image in product.images.all %}
+                    <img src="{{ image.image.url }}" alt="Vista del producto {{ forloop.counter }}">
+                {% endfor %}
+            </div>
+        {% else %}
+            {% if product.image %}
+                <img id="main-product-image" src="{{ product.image.url }}" alt="{{ product.name }}" class="main-image">
+            {% else %}
+                <img src="{% static 'images/placeholder.png' %}" alt="Sin imagen disponible" class="main-image">
+            {% endif %}
+        {% endif %}
+    </div>
+
+    <div class="product-info-section">
+        <h1>{{ product.name }}</h1>
+
+        <div class="price-container">
+            {% if product.on_sale %}
+                <p class="original-price">${{ product.price|floatformat:2 }}</p>
+                <p class="discounted-price">${{ product.get_discounted_price|floatformat:2 }}</p>
+            {% else %}
+                <p class="normal-price">${{ product.price|floatformat:2 }}</p>
+            {% endif %}
+        </div>
+
+        <p class="stock">Stock disponible: {{ product.stock }} unidades</p>
+        <p class="product-description">{{ product.description }}</p>
+
+        <form hx-post="{% url 'store:add_to_cart' %}"
+              hx-target="#cart-count"
+              hx-swap="outerHTML">
+            {% csrf_token %}
+            <input type="hidden" name="product_id" value="{{ product.id }}">
+            <input type="hidden" name="quantity" value="1">
+            <button type="submit" class="add-to-cart-btn">Añadir al Carrito</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

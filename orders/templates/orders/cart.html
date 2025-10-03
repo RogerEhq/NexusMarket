@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Tu Carrito de Compras{% endblock %}
+
+{% block content %}
+<style>
+    .cart-container {
+        max-width: 800px;
+        margin: 2rem auto;
+        background-color: #fff;
+        padding: 3rem;
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+
+    .cart-container h1 {
+        font-size: 2.5rem;
+        margin-bottom: 2rem;
+        text-align: center;
+        color: var(--primary-color);
+        font-weight: 800;
+        text-transform: uppercase;
+    }
+
+    .cart-list {
+        list-style: none;
+        padding: 0;
+        margin-bottom: 2rem;
+    }
+
+    .cart-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1.5rem;
+        border-bottom: 1px solid #e0e0e0;
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: #333;
+        transition: background-color 0.3s ease;
+    }
+
+    .cart-item:hover {
+        background-color: #f9f9f9;
+    }
+
+    .cart-item:last-child {
+        border-bottom: none;
+    }
+
+    .cart-summary {
+        text-align: right;
+        font-size: 1.4rem;
+        font-weight: 600;
+        margin-top: 2rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid #ccc;
+    }
+
+    .summary-line {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 0.5rem;
+    }
+
+    .summary-total {
+        font-size: 2rem;
+        font-weight: 700;
+        margin-top: 1rem;
+        color: var(--primary-color);
+    }
+
+    .coupon-section {
+        margin-top: 2rem;
+        padding: 1.5rem;
+        border-radius: 10px;
+        background-color: #e9ecef;
+    }
+
+    .input-group {
+        display: flex;
+        gap: 10px;
+    }
+
+    .input-group input {
+        flex: 1;
+        padding: 0.75rem;
+        border-radius: 8px;
+        border: 1px solid #ddd;
+    }
+
+    .input-group button {
+        padding: 0.75rem 1.5rem;
+        border: none;
+        border-radius: 8px;
+        background-color: var(--primary-color);
+        color: white;
+        cursor: pointer;
+    }
+
+    .checkout-btn {
+        display: block;
+        width: 100%;
+        background-color: var(--secondary-color);
+        border: 2px solid var(--secondary-color);
+        color: var(--text-color);
+        font-weight: 700;
+        text-decoration: none;
+        text-align: center;
+        padding: 1rem;
+        border-radius: 999px;
+        font-size: 1.2rem;
+        transition: all 0.3s ease-in-out;
+        margin-top: 2.5rem;
+    }
+
+    .checkout-btn:hover {
+        background-color: var(--primary-color);
+        border-color: var(--primary-color);
+        color: #fff;
+        transform: translateY(-2px);
+    }
+
+    .empty-cart {
+        text-align: center;
+        font-size: 1.4rem;
+        color: #777;
+        font-style: italic;
+    }
+</style>
+
+<div class="cart-container">
+    <h1>Tu Carrito</h1>
+
+    {% if cart_items %}
+        <ul class="cart-list">
+            {% for item in cart_items %}
+                <li class="cart-item">
+                    <span>{{ item.product.name }} — Cantidad: {{ item.quantity }}</span>
+                    <span>${{ item.subtotal|floatformat:2 }}</span>
+                </li>
+            {% endfor %}
+        </ul>
+
+        <div class="cart-summary">
+            <div class="summary-line">
+                <span>Subtotal del pedido:</span>
+                <span>${{ subtotal_before_discount|floatformat:2 }}</span>
+            </div>
+
+            {% if discount > 0 %}
+                <div class="summary-line">
+                    <span>Descuento por cupón:</span>
+                    <span class="text-danger">-${{ discount|floatformat:2 }}</span>
+                </div>
+            {% endif %}
+
+            <div class="summary-total">
+                <span>Total a Pagar:</span>
+                <span>${{ total|floatformat:2 }}</span>
+            </div>
+        </div>
+
+        <div class="coupon-section">
+            <h3>¿Tienes un cupón?</h3>
+            <form method="post">
+                {% csrf_token %}
+                <div class="input-group">
+                    <input type="text" name="coupon_code" placeholder="Ingresa tu código de cupón" class="form-control" value="{{ coupon.code|default_if_none:'' }}">
+                    <button type="submit" class="btn btn-primary">Aplicar Cupón</button>
+                </div>
+                {% if coupon %}
+                    <p class="text-success mt-2">Cupón '{{ coupon.name }}' aplicado. ¡Ahorraste ${{ discount|floatformat:2 }}!</p>
+                {% endif %}
+            </form>
+        </div>
+
+        <a href="{% url 'orders:checkout' %}" class="checkout-btn">Proceder al Pago</a>
+    {% else %}
+        <p class="empty-cart">Tu carrito está vacío.</p>
+    {% endif %}
+</div>
+{% endblock %}
