@@ -1,0 +1,4 @@
+# ... (otras cosas ignoradas) ...
+
+# Archivos de configuración locales y secretos
+ecommerce_project/local_secrets.py

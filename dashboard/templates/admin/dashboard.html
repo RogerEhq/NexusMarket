@@ -1,10 +1,136 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>$Title$</title>
-</head>
-<body>
-$END$
-</body>
-</html>
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block content %}
+<div id="content-main">
+    <h1 style="font-size: 2.2rem; color: #2c3e50; margin-bottom: 10px;">📊 Dashboard de Rendimiento de la Tienda</h1>
+    <p style="font-size: 1.1rem; color: #7f8c8d;">¡Bienvenido, <strong>{{ user.get_username }}</strong>! Aquí tienes un resumen del rendimiento de <strong>NexusMarket</strong>.</p>
+
+    <style>
+        :root {
+            --primary-color: #3498db;
+            --accent-color: #2ecc71;
+            --background-color: #f9f9f9;
+            --text-color: #2c3e50;
+        }
+
+        body {
+            background-color: var(--background-color);
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 25px;
+            margin-top: 30px;
+        }
+
+        .widget {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+            padding: 30px;
+            transition: transform 0.2s ease;
+        }
+
+        .widget:hover {
+            transform: translateY(-4px);
+        }
+
+        .widget h2 {
+            font-size: 1.6rem;
+            color: var(--primary-color);
+            margin-bottom: 15px;
+        }
+
+        .metric {
+            font-size: 2.8rem;
+            font-weight: bold;
+            color: var(--text-color);
+        }
+
+        .widget p {
+            font-size: 0.95rem;
+            color: #7f8c8d;
+        }
+
+        .list-widget ol,
+        .list-widget ul {
+            list-style: none;
+            padding-left: 0;
+            margin: 0;
+        }
+
+        .list-widget li {
+            padding: 10px 0;
+            border-bottom: 1px solid #ecf0f1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1rem;
+            color: var(--text-color);
+        }
+
+        .list-widget li:last-child {
+            border-bottom: none;
+        }
+
+        .list-widget a {
+            color: var(--primary-color);
+            text-decoration: none;
+        }
+
+        .list-widget a:hover {
+            text-decoration: underline;
+        }
+
+        strong {
+            color: var(--accent-color);
+        }
+    </style>
+
+    <div class="dashboard-grid">
+        <div class="widget">
+            <h2>Ingresos (Últimos 30 días)</h2>
+            <div class="metric">${{ monthly_revenue|floatformat:2 }}</div>
+            <p>Ingresos confirmados por pedidos pagados.</p>
+        </div>
+
+        <div class="widget">
+            <h2>Pedidos (Última Semana)</h2>
+            <div class="metric">{{ weekly_orders_count }}</div>
+            <p>Total de pedidos recibidos.</p>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="widget list-widget">
+            <h2>Top 5 Productos Vendidos</h2>
+            <ol>
+                {% for item in top_selling_products %}
+                    <li>
+                        <span>{{ item.product__name }}</span>
+                        <strong>{{ item.total_sold }} uds.</strong>
+                    </li>
+                {% empty %}
+                    <li>Aún no hay ventas registradas.</li>
+                {% endfor %}
+            </ol>
+        </div>
+
+        <div class="widget list-widget">
+            <h2>Últimos 5 Pedidos</h2>
+            <ul>
+                {% for order in latest_orders %}
+                    <li>
+                        <a href="{% url 'admin:orders_order_change' order.id %}">Pedido #{{ order.id }}</a>
+                        <strong>${{ order.total_amount|floatformat:2 }}</strong>
+                    </li>
+                {% empty %}
+                    <li>No se han recibido pedidos recientes.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}
