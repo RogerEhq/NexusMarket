@@ -1,4 +1,3 @@
-# store/views.py
 from django.contrib import messages
 from django.utils import timezone
 from decimal import Decimal, ROUND_HALF_UP
@@ -7,21 +6,22 @@ from django.db import transaction
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponseRedirect, HttpResponse
 from django.conf import settings
-from django.contrib.auth.decorators import login_required  # Importa el decorador
+from django.contrib.auth.decorators import login_required
 import stripe
+from django.views.decorators.http import require_POST
 
 from store.forms import ShippingAddressForm
 from store.models import ShippingAddress, Coupon
+from store.views import get_or_create_stripe_coupon
 from .models import Product, OrderItem, Order
 from orders.forms import AddToCartForm, CheckoutForm
 from django.urls import reverse
-
-# Configura tu clave secreta de Stripe
+from .utils import calculate_cart_totals
+import traceback
 
 
 def product_list_view(request):
     products = Product.objects.all()
-    # Pasa el recuento del carrito al contexto
     cart = request.session.get('cart', {})
     total_items = sum(cart.values())
     return render(request, 'store/product_list.html', {
@@ -33,7 +33,6 @@ def product_list_view(request):
 def product_detail_view(request, pk):
     product = get_object_or_404(Product, pk=pk)
     form = AddToCartForm(initial={'product_id': product.id})
-    # Pasa el recuento del carrito al contexto
     cart = request.session.get('cart', {})
     total_items = sum(cart.values())
     return render(request, 'store/product_detail.html', {
@@ -54,7 +53,6 @@ def add_to_cart(request):
             cart[product_id] = cart.get(product_id, 0) + quantity
             request.session['cart'] = cart
 
-            # Devuelve el fragmento de HTML actualizado para HTMX
             total_items = sum(cart.values())
             return render(request, 'orders/partials/cart_count_fragment.html', {'cart_count': total_items})
     return HttpResponseRedirect('/')
@@ -62,15 +60,13 @@ def add_to_cart(request):
 
 @login_required
 def cart_view(request):
-    # Get the cart from the session. If it doesn't exist, create an empty dictionary.
     cart = request.session.get('cart', {})
     cart_items = []
     subtotal_before_discount = Decimal('0.00')
 
-    # 1. Process the POST request for the coupon form first
     if request.method == 'POST' and 'coupon_code' in request.POST:
         code = request.POST.get('coupon_code', '').strip()
-        if code:  # Asegúrate de que el código no esté vacío
+        if code:
             try:
                 coupon = Coupon.objects.get(
                     code__iexact=code,
@@ -78,323 +74,18 @@ def cart_view(request):
                     valid_from__lte=timezone.now(),
                     valid_to__gte=timezone.now()
                 )
-                request.session['coupon_code'] = coupon.code  # <-- Aquí se guarda el cupón en la sesión
+                request.session['coupon_code'] = coupon.code
                 messages.success(request, f'Cupón "{code}" aplicado correctamente.')
             except Coupon.DoesNotExist:
-                # Si el cupón no es válido, asegúrate de eliminar cualquier cupón anterior de la sesión
                 if 'coupon_code' in request.session:
                     del request.session['coupon_code']
                 messages.error(request, 'El cupón introducido no es válido o ha expirado.')
         else:
-            # Si se envía un código vacío, también lo quitamos de la sesión
             if 'coupon_code' in request.session:
                 del request.session['coupon_code']
             messages.info(request, 'Código de cupón vacío. El cupón ha sido retirado.')
 
-        # Siempre redirige después de un POST exitoso para evitar reenvíos de formulario
         return redirect('orders:cart')
-
-    # 2. Calculate the cart subtotal
-    # Usamos una copia del carrito para poder modificarlo si un producto no existe
-    cart_to_process = dict(cart)
-
-    for product_id_str, quantity in cart_to_process.items():
-        try:
-            product = get_object_or_404(Product, id=product_id_str)
-            price_to_use = product.get_discounted_price()  # Asegúrate de que esto devuelve Decimal
-
-            # Asegúrate de que quantity es un Decimal para cálculos precisos
-            item_quantity = Decimal(quantity)
-
-            subtotal = (price_to_use * item_quantity).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-
-            cart_items.append({
-                'product': product,
-                'quantity': quantity,  # Mantenemos el original para mostrar
-                'subtotal': subtotal
-            })
-            subtotal_before_discount += subtotal
-        except Product.DoesNotExist:
-            messages.error(request,
-                           f'El producto ID "{product_id_str}" ya no existe y ha sido eliminado de tu carrito.')
-            if product_id_str in request.session['cart']:
-                del request.session['cart'][product_id_str]
-            request.session.modified = True  # Marca la sesión como modificada
-            # No redirigimos aquí inmediatamente, continuamos procesando el resto del carrito
-            # y mostraremos el mensaje al final.
-        except Exception as e:
-            messages.error(request,
-                           f'Error inesperado con el producto ID "{product_id_str}": {e}. Ha sido eliminado de tu carrito.')
-            if product_id_str in request.session['cart']:
-                del request.session['cart'][product_id_str]
-            request.session.modified = True
-
-    # 3. Apply the discount if a coupon is in the session
-    discount = Decimal('0.00')
-    total = subtotal_before_discount
-    coupon = None
-    coupon_code_in_session = request.session.get('coupon_code')
-
-    if coupon_code_in_session:
-        try:
-            coupon = Coupon.objects.get(
-                code__iexact=coupon_code_in_session,
-                active=True,
-                valid_from__lte=timezone.now(),
-                valid_to__gte=timezone.now()
-            )
-
-            # Cálculo del descuento con redondeo
-            discount_percentage = Decimal(coupon.discount) / Decimal('100')
-            discount = (subtotal_before_discount * discount_percentage).quantize(Decimal('0.01'),
-                                                                                 rounding=ROUND_HALF_UP)
-
-            total = (subtotal_before_discount - discount).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-
-            # Asegúrate de que el total nunca sea negativo
-            if total < Decimal('0.00'):
-                total = Decimal('0.00')
-
-        except Coupon.DoesNotExist:
-            # Si el cupón en la sesión ya no es válido, lo eliminamos.
-            if 'coupon_code' in request.session:
-                del request.session['coupon_code']
-            messages.error(request, 'El cupón en tu carrito ya no es válido o ha expirado. Ha sido retirado.')
-        except Exception as e:
-            # Captura cualquier otro error inesperado al procesar el cupón
-            if 'coupon_code' in request.session:
-                del request.session['coupon_code']
-            messages.error(request, f'Ocurrió un error al aplicar el cupón guardado: {e}. Ha sido retirado.')
-
-    # 4. Renderiza la plantilla con el contexto final
-    return render(request, 'orders/cart.html', {
-        'cart_items': cart_items,
-        'subtotal_before_discount': subtotal_before_discount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP),
-        'discount': discount,
-        'total': total,
-        'coupon': coupon,
-    })
-
-
-# --- Lógica de Stripe para la vista de checkout ---
-@login_required
-def checkout(request):
-    cart = request.session.get('cart', {})
-    if not cart:
-        messages.info(request, "Tu carrito está vacío. Por favor, añade productos para continuar.")
-        return redirect('orders:cart')
-
-    saved_addresses = ShippingAddress.objects.filter(user=request.user)
-    form = ShippingAddressForm()
-
-    # Lógica para procesar la solicitud POST
-    if request.method == 'POST':
-        selected_address_id = request.POST.get('shipping_address_id')
-
-        # Si se seleccionó una dirección guardada
-        if selected_address_id:
-            try:
-                # Verificar que el ID de la dirección pertenezca al usuario
-                address = ShippingAddress.objects.get(id=selected_address_id, user=request.user)
-                request.session['shipping_address_id'] = str(address.id)
-                messages.success(request, "Dirección de envío seleccionada correctamente.")
-                return redirect('orders:process_payment')  # Redirige al proceso de pago
-            except ShippingAddress.DoesNotExist:
-                messages.error(request, "La dirección seleccionada no es válida. Por favor, inténtalo de nuevo.")
-
-        # Si no se seleccionó ninguna dirección guardada, se procesa la nueva
-        else:
-            form = ShippingAddressForm(request.POST)
-            if form.is_valid():
-                address = form.save(commit=False)
-                address.user = request.user
-                address.save()
-                request.session['shipping_address_id'] = str(address.id)
-                messages.success(request, "Nueva dirección guardada y seleccionada.")
-                return redirect('orders:process_payment')  # Redirige al proceso de pago
-            else:
-                messages.error(request, "Error al guardar la nueva dirección. Por favor, revisa los datos.")
-
-    # Lógica para la solicitud GET y para manejar errores en POST
-    total_price = 0
-    cart_items = []
-    for product_id, quantity in cart.items():
-        product = get_object_or_404(Product, id=product_id)
-        subtotal = product.price * Decimal(quantity)
-        total_price += subtotal
-        cart_items.append({'product': product, 'quantity': quantity, 'subtotal': subtotal})
-
-    # Si no hay una dirección seleccionada en la sesión, se preselecciona la primera si existe
-    if 'shipping_address_id' not in request.session and saved_addresses.exists():
-        request.session['shipping_address_id'] = str(saved_addresses.first().id)
-
-    context = {
-        'cart_items': cart_items,
-        'total': total_price,
-        'saved_addresses': saved_addresses,
-        'form': form,
-    }
-    return render(request, 'orders/checkout.html', context)
-
-def checkout_complete(request):
-    # Esta vista ya no se usará, la reemplazamos con la lógica de Stripe
-    # La vista 'success' y la lógica de "webhooks" la reemplazarán
-    return redirect('orders:cart')
-
-
-@login_required
-def order_success(request):
-    cart = request.session.get('cart', {})
-    if not cart:
-        return redirect('orders:cart')
-
-    with transaction.atomic():
-        order = Order.objects.create(
-            user=request.user,
-            customer_email=request.user.email,
-            total_paid=0
-        )
-        total_paid = 0
-        for product_id, quantity in cart.items():
-            product = get_object_or_404(Product, id=product_id)
-            OrderItem.objects.create(
-                order=order,
-                product=product,
-                price=product.price,
-                quantity=quantity
-            )
-            total_paid += product.price * quantity
-
-        order.total_paid = total_paid
-        order.save()
-
-    del request.session['cart']
-    return render(request, 'orders/order_success.html', {'order': order})
-
-
-def order_cancel(request):
-    return render(request, 'orders/order_cancel.html')
-
-
-# --- Funciones nuevas para el panel de usuario ---
-
-@login_required
-def dashboard_view(request):
-    """
-    Muestra el panel principal de la cuenta del usuario y sus direcciones de envío.
-    """
-    # 1. Obtiene las direcciones de envío del usuario autenticado
-    shipping_addresses = ShippingAddress.objects.filter(user=request.user)
-
-    # 2. Crea el contexto para pasar los datos a la plantilla
-    context = {
-        'shipping_addresses': shipping_addresses,
-    }
-
-    # 3. Renderiza la plantilla con el contexto
-    return render(request, 'accounts/dashboard.html', context)
-
-
-@login_required
-def order_history_view(request):
-    """
-    Muestra una tabla con el historial de pedidos del usuario actual.
-    Requiere que el usuario esté autenticado.
-    """
-    # Obtiene todos los pedidos asociados al usuario logueado
-    orders = Order.objects.filter(user=request.user).order_by('-created_at')
-    context = {
-        'orders': orders,
-    }
-    return render(request, 'accounts/order_history.html', context)
-
-
-@login_required
-def order_detail_view(request, order_id):
-    """
-    Muestra los detalles de un pedido específico para el usuario logueado.
-    """
-    # Se utiliza el método filter().first() para obtener el pedido si pertenece al usuario.
-    # Si no pertenece, retorna None, evitando que un usuario vea los pedidos de otro.
-    order = Order.objects.filter(id=order_id, user=request.user).first()
-
-    if not order:
-        # Redirige a la lista de pedidos o muestra un error si el pedido no existe o no pertenece al usuario.
-        return redirect('orders:order_history')
-
-    # Recupera todos los artículos asociados a esa orden
-    order_items = OrderItem.objects.filter(order=order)
-
-    context = {
-        'order': order,
-        'order_items': order_items
-    }
-    return render(request, 'accounts/order_detail.html', context)
-
-
-@login_required
-def process_payment(request):
-    # Configura la clave secreta desde settings
-    stripe.api_key = settings.STRIPE_SECRET_KEY
-
-    # Verificación de conexión con Stripe
-    try:
-        stripe.Customer.list(limit=1)
-        print("✅ Conexión con Stripe exitosa")
-    except Exception as e:
-        print("❌ Error al conectar con Stripe:", e)
-        return HttpResponse(f"Error de conexión con Stripe: {e}", status=500)
-
-    # Verifica que haya una dirección de envío
-    shipping_address_id = request.session.get('shipping_address_id')
-    if not shipping_address_id:
-        return redirect('orders:checkout')
-
-    shipping_address = get_object_or_404(ShippingAddress, id=shipping_address_id, user=request.user)
-
-    # Verifica que el carrito no esté vacío
-    cart = request.session.get('cart', {})
-    if not cart:
-        return redirect('orders:cart')
-
-    # Construye los line_items para Stripe
-    line_items = []
-    for product_id, quantity in cart.items():
-        product = get_object_or_404(Product, id=product_id)
-        line_items.append({
-            'price_data': {
-                'currency': 'usd',
-                'product_data': {'name': product.name},
-                'unit_amount': int(product.price * 100),
-            },
-            'quantity': quantity,
-        })
-
-    # Crea la sesión de pago
-    try:
-        checkout_session = stripe.checkout.Session.create(
-            payment_method_types=['card'],
-            line_items=line_items,
-            mode='payment',
-            customer_email=request.user.email,
-            success_url=request.build_absolute_uri('/pedidos/checkout/success/') + '?session_id={CHECKOUT_SESSION_ID}',
-            cancel_url=request.build_absolute_uri('/pedidos/checkout/cancel/'),
-        )
-        return redirect(checkout_session.url, code=303)
-    except Exception as e:
-        return HttpResponse(f"Hubo un error al procesar el pago: {e}", status=500)
-
-
-@login_required
-def checkout_view(request):
-    """
-    Maneja el proceso de compra, muestra el resumen del pedido,
-    las direcciones de envío y aplica los cupones.
-    """
-    # 1. Lógica para manejar el carrito y calcular el subtotal
-    cart = request.session.get('cart', {})
-    cart_items = []
-    subtotal_before_discount = Decimal('0.00')
 
     cart_to_process = dict(cart)
 
@@ -402,7 +93,9 @@ def checkout_view(request):
         try:
             product = get_object_or_404(Product, id=product_id_str)
             price_to_use = product.get_discounted_price()
+
             item_quantity = Decimal(quantity)
+
             subtotal = (price_to_use * item_quantity).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
             cart_items.append({
@@ -414,19 +107,16 @@ def checkout_view(request):
         except Product.DoesNotExist:
             messages.error(request,
                            f'El producto ID "{product_id_str}" ya no existe y ha sido eliminado de tu carrito.')
-            del request.session['cart'][product_id_str]
+            if product_id_str in request.session['cart']:
+                del request.session['cart'][product_id_str]
             request.session.modified = True
         except Exception as e:
             messages.error(request,
                            f'Error inesperado con el producto ID "{product_id_str}": {e}. Ha sido eliminado de tu carrito.')
-            del request.session['cart'][product_id_str]
+            if product_id_str in request.session['cart']:
+                del request.session['cart'][product_id_str]
             request.session.modified = True
 
-    if not cart_items:
-        messages.info(request, "Tu carrito está vacío. Añade productos antes de proceder al checkout.")
-        return redirect('orders:cart')
-
-    # 2. Lógica para aplicar el cupón guardado en la sesión
     discount = Decimal('0.00')
     total = subtotal_before_discount
     coupon = None
@@ -440,67 +130,660 @@ def checkout_view(request):
                 valid_from__lte=timezone.now(),
                 valid_to__gte=timezone.now()
             )
+
             discount_percentage = Decimal(coupon.discount) / Decimal('100')
             discount = (subtotal_before_discount * discount_percentage).quantize(Decimal('0.01'),
                                                                                  rounding=ROUND_HALF_UP)
+
             total = (subtotal_before_discount - discount).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
             if total < Decimal('0.00'):
                 total = Decimal('0.00')
+
         except Coupon.DoesNotExist:
             if 'coupon_code' in request.session:
                 del request.session['coupon_code']
             messages.error(request, 'El cupón en tu carrito ya no es válido o ha expirado. Ha sido retirado.')
-        except Exception:
+        except Exception as e:
             if 'coupon_code' in request.session:
                 del request.session['coupon_code']
-            messages.error(request, 'Ocurrió un error al aplicar el cupón guardado. Ha sido retirado.')
+            messages.error(request, f'Ocurrió un error al aplicar el cupón guardado: {e}. Ha sido retirado.')
 
-    # 3. Lógica para procesar el formulario de direcciones de envío
-    if request.method == 'POST':
-        # Caso 1: Se seleccionó una dirección guardada
-        if 'shipping_address_id' in request.POST:
-            address_id = request.POST.get('shipping_address_id')
-            try:
-                request.user.shipping_addresses.get(id=address_id)
-                request.session['shipping_address_id'] = address_id
-
-                # *** CORRECCIÓN CLAVE: REDIRIGIR AL SIGUIENTE PASO ***
-                return redirect('orders:payment')
-            except ShippingAddress.DoesNotExist:
-                messages.error(request, "La dirección seleccionada no es válida.")
-                # Redirige a la misma página para que el usuario pueda corregir
-                return redirect('orders:checkout')
-
-        # Caso 2: Se agregó una nueva dirección
-        elif 'add_new_address' in request.POST:
-            form = ShippingAddressForm(request.POST)
-            if form.is_valid():
-                new_address = form.save(commit=False)
-                new_address.user = request.user
-                new_address.save()
-                request.session['shipping_address_id'] = str(new_address.id)
-
-                # *** CORRECCIÓN CLAVE: REDIRIGIR AL SIGUIENTE PASO ***
-                return redirect('orders:payment')
-            else:
-                messages.error(request, "Error al guardar la nueva dirección. Revisa los datos.")
-                # El formulario con errores se pasará al contexto para que se muestren
-
-    # 4. Prepara el contexto y renderiza la plantilla para solicitudes GET o POST fallidas
-    saved_addresses = request.user.shipping_addresses.all()
-    if 'shipping_address_id' not in request.session and saved_addresses:
-        # Si no hay dirección en sesión, selecciona la primera por defecto
-        request.session['shipping_address_id'] = str(saved_addresses.first().id)
-
-    context = {
-        'saved_addresses': saved_addresses,
-        'form': form,
+    return render(request, 'orders/cart.html', {
         'cart_items': cart_items,
-        'subtotal_before_discount': subtotal_before_discount,
+        'subtotal_before_discount': subtotal_before_discount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP),
         'discount': discount,
         'total': total,
         'coupon': coupon,
-    }
+    })
 
+
+@login_required
+def checkout(request):
+    cart = request.session.get('cart', {})
+    if not cart:
+        messages.info(request, "Tu carrito está vacío. Por favor, añade productos para continuar.")
+        return redirect('orders:cart')
+
+    saved_addresses = ShippingAddress.objects.filter(user=request.user)
+    form = ShippingAddressForm()
+
+    # Lógica para manejar el POST (Selección/Creación de Dirección)
+    if request.method == 'POST':
+        selected_address_id = request.POST.get('shipping_address_id')
+
+        if selected_address_id:
+            try:
+                # Asegura que la dirección seleccionada pertenezca al usuario
+                address = ShippingAddress.objects.get(id=selected_address_id, user=request.user)
+                request.session['shipping_address_id'] = str(address.id)
+                messages.success(request, "Dirección de envío seleccionada correctamente.")
+
+                # Redirección correcta al proceso de pago
+                return redirect('orders:process_payment')
+            except ShippingAddress.DoesNotExist:
+                messages.error(request, "La dirección seleccionada no es válida. Por favor, inténtalo de nuevo.")
+
+        elif request.POST.get('add_new_address'):
+            form = ShippingAddressForm(request.POST)
+            if form.is_valid():
+                address = form.save(commit=False)
+                address.user = request.user
+                address.save()
+                request.session['shipping_address_id'] = str(address.id)
+                messages.success(request, "Nueva dirección guardada y seleccionada.")
+
+                # Redirección correcta al proceso de pago
+                return redirect('orders:process_payment')
+            else:
+                messages.error(request, "Error al guardar la nueva dirección. Por favor, revisa los datos.")
+
+    # Lógica para mostrar la página (GET)
+    totals = calculate_cart_totals(request, cart)
+
+    cart_items_for_template = []
+    subtotal_before_discount = Decimal(0.0)
+
+    for product_id, quantity in cart.items():
+        product = get_object_or_404(Product, id=product_id)
+
+        price_to_use = product.get_discounted_price()
+        subtotal = price_to_use * Decimal(quantity)
+        subtotal_before_discount += subtotal
+
+        cart_items_for_template.append({
+            'product': product,
+            'quantity': quantity,
+            'subtotal': subtotal
+        })
+
+    if 'shipping_address_id' not in request.session and saved_addresses.exists():
+        request.session['shipping_address_id'] = str(saved_addresses.first().id)
+
+    context = {
+        'cart_items': cart_items_for_template,
+        'subtotal_before_discount': subtotal_before_discount,
+        'total': totals['total'],
+        'discount': totals['discount'],
+        'coupon': totals.get('coupon'),
+        'saved_addresses': saved_addresses,
+        'form': form,
+    }
     return render(request, 'orders/checkout.html', context)
 
+
+def checkout_complete(request):
+    return redirect('orders:cart')
+
+
+# orders/views.py
+
+@login_required
+def order_success(request):
+    """
+    Función reestructurada para manejar la confirmación de la orden.
+    Asume el rol de la vista 'payment_successful' para crear y validar la orden,
+    e incluye la reducción de stock.
+    """
+    # Importaciones necesarias (asegúrate de que estén al inicio de tu views.py)
+    # from django.db import transaction
+    # from decimal import Decimal
+    # import stripe
+    # from .models import Product, Order, OrderItem, ShippingAddress
+    # from django.contrib import messages
+
+    stripe.api_key = settings.STRIPE_SECRET_KEY
+    session_id = request.GET.get('session_id')
+    cart = request.session.get('cart', {})
+
+    # === Validaciones y Cálculos ===
+    if not cart:
+        messages.error(request, "Error: No se encontró el carrito.")
+        return redirect('store:product_list')
+
+    # Simplicidad: Asumiendo que la dirección ya está en sesión
+    shipping_address_id = request.session.get('shipping_address_id')
+    if not shipping_address_id:
+        messages.error(request, "Error: No se encontró la dirección de envío.")
+        return redirect('orders:checkout')
+
+    try:
+        shipping_address_obj = ShippingAddress.objects.get(id=shipping_address_id, user=request.user)
+    except ShippingAddress.DoesNotExist:
+        messages.error(request, "Error: La dirección de envío no es válida.")
+        return redirect('orders:checkout')
+
+    totals = calculate_cart_totals(request, cart)
+    final_total = totals.get('total')
+    # Asegurarse de que final_total sea Decimal
+    if final_total is None:
+        messages.error(request, "Error: No se pudo calcular el total del carrito.")
+        return redirect('store:product_list')
+
+    coupon_code = request.session.get('coupon_code')
+    is_paid_status = False
+    order = None
+
+    # === 1. Manejo de Órdenes Pagadas (Stripe) ===
+    if session_id:
+        try:
+            # 1. Evitar duplicados
+            if Order.objects.filter(stripe_session_id=session_id).exists():
+                order = Order.objects.get(stripe_session_id=session_id)
+                # Limpiar la sesión para no causar problemas
+                for key in ['cart', 'shipping_address_id', 'coupon_code', 'stripe_session_id', 'stripe_coupon_id']:
+                    request.session.pop(key, None)
+                messages.info(request, f"El pedido #{order.id} ya había sido procesado.")
+                return render(request, 'orders/payment_successful.html', {'order': order})
+
+            # 2. Recuperar y verificar la sesión de Stripe
+            session = stripe.checkout.Session.retrieve(session_id)
+            if session.payment_status != "paid":
+                messages.error(request,
+                               f"El pago no fue confirmado como 'pagado'. Estado: {session.payment_status}.")
+                return redirect('orders:cart')  # Redirigir al carrito para reintentar
+
+            is_paid_status = True
+
+        except stripe.InvalidRequestError as e:
+            messages.error(request, f"Error de Stripe: {e}. Sesión no encontrada.")
+            return redirect('orders:checkout')
+
+        except Exception as e:
+            messages.error(request, f"Error inesperado: {e}")
+            return redirect('orders:checkout')
+
+    else:
+        # === 2. Manejo de Órdenes Gratuitas ===
+        if final_total > Decimal('0.00'):
+            messages.error(request, "Error: Total mayor a cero pero sin sesión de pago.")
+            return redirect('orders:checkout')
+
+        is_paid_status = True
+        session_id = None
+
+    # === 3. Creación Atómica de la Orden ===
+    if not is_paid_status:
+        # Esto es un seguro, ya que debería haber sido capturado arriba
+        messages.error(request, "No se puede crear la orden sin pago exitoso.")
+        return redirect('orders:cart')
+
+    try:
+        with transaction.atomic():
+
+            # **1. ACCIÓN CRÍTICA:** Reducir stock DENTRO de la transacción
+            # Si reduce_product_stock falla (ej. stock insuficiente), la transacción se revierte.
+            reduce_product_stock(cart)
+
+            # 2. Crear la orden principal
+            order = Order.objects.create(
+                user=request.user,
+                total_paid=Decimal(str(final_total)),
+                is_paid=is_paid_status,
+                status='paid',
+                stripe_session_id=session_id,
+                coupon_code=coupon_code,
+                shipping_address_obj=shipping_address_obj,
+                first_name=getattr(shipping_address_obj, 'first_name', request.user.first_name or 'N/A'),
+                last_name=getattr(shipping_address_obj, 'last_name', request.user.last_name or 'N/A'),
+                customer_email=request.user.email,
+                shipping_address=getattr(shipping_address_obj, 'street_address', 'Dirección no especificada'),
+                city=getattr(shipping_address_obj, 'city', 'N/A'),
+                country=getattr(shipping_address_obj, 'country', 'N/A'),
+                zip_code=getattr(shipping_address_obj, 'postal_code', ''),
+            )
+
+            # 3. Crear los ítems de la orden
+            for product_id, quantity in cart.items():
+                product = Product.objects.get(id=product_id)
+                OrderItem.objects.create(
+                    order=order,
+                    product=product,
+                    price=product.get_discounted_price(),  # Usar precio con descuento
+                    quantity=int(quantity)
+                )
+
+            # 4. Enviar el correo de confirmación
+            # Llama a tu función de envío de correo aquí si la tienes separada,
+            # o incluye el código de envío (usando EmailMultiAlternatives) aquí.
+            # send_order_confirmation_email(order) # Ejemplo si tienes una función separada
+
+        # 4. Limpieza final y Éxito
+        # Esta sección solo se ejecuta si la transacción atómica fue exitosa
+        for key in ['cart', 'shipping_address_id', 'coupon_code', 'stripe_coupon_id', 'stripe_session_id']:
+            request.session.pop(key, None)
+
+        messages.success(request, f"¡Tu pedido #{order.id} ha sido procesado con éxito y el stock actualizado!")
+        return render(request, 'orders/payment_successful.html', {'order': order})
+
+    except ValueError as e:
+        # Captura errores lanzados específicamente por reduce_product_stock (ej. Stock insuficiente)
+        messages.error(request, f"No se pudo completar el pedido: {e}")
+        return redirect('orders:cart')
+
+    except Exception as e:
+        # Captura cualquier otro error (DB, email, etc.)
+        messages.error(request, f"Ocurrió un error al finalizar tu pedido: {e}. Contacta a soporte.")
+        return redirect('orders:checkout')
+
+
+def order_cancel(request):
+    return render(request, 'orders/order_cancel.html')
+
+
+@login_required
+def dashboard_view(request):
+    shipping_addresses = ShippingAddress.objects.filter(user=request.user)
+
+    context = {
+        'shipping_addresses': shipping_addresses,
+    }
+
+    return render(request, 'accounts/dashboard.html', context)
+
+
+@login_required
+def order_history_view(request):
+    orders = Order.objects.filter(user=request.user).order_by('-created_at')
+    context = {
+        'orders': orders,
+    }
+    return render(request, 'accounts/order_history.html', context)
+
+
+@login_required
+def order_detail_view(request, order_id):
+    order = Order.objects.filter(id=order_id, user=request.user).first()
+
+    if not order:
+        return redirect('orders:order_history')
+
+    order_items = OrderItem.objects.filter(order=order)
+
+    context = {
+        'order': order,
+        'order_items': order_items
+    }
+    return render(request, 'accounts/order_detail.html', context)
+
+
+@login_required
+def process_payment(request):
+    stripe.api_key = settings.STRIPE_SECRET_KEY
+
+    cart_data = request.session.get('cart', {})
+    if not cart_data:
+        messages.error(request, "Tu carrito está vacío.")
+        return redirect('orders:cart')
+
+    # Validación de Stock
+    for product_id, quantity in cart_data.items():
+        try:
+            quantity = int(quantity)
+            product = Product.objects.get(id=product_id)
+
+            if product.stock < quantity:
+                messages.error(request,
+                               f"Lo sentimos, no tenemos suficiente stock para '{product.name}'. "
+                               f"Stock disponible: {product.stock} unidades.")
+                return redirect('orders:cart')
+
+        except Product.DoesNotExist:
+            messages.error(request, "Un producto en tu carrito ya no existe.")
+            return redirect('orders:cart')
+        except ValueError:
+            messages.error(request, "Error en la cantidad de un producto.")
+            return redirect('orders:cart')
+
+    totals = calculate_cart_totals(request, cart_data)
+    final_total = totals['total']
+
+    # Redirección CRÍTICA para órdenes gratuitas
+    if final_total <= Decimal('0.00'):
+        # Redirige a payment_successful sin session_id para procesar como orden gratuita.
+        return redirect(reverse('orders:payment_successful'))
+
+    try:
+        stripe.Customer.list(limit=1)
+    except Exception as e:
+        print("❌ Error al conectar con Stripe:", e)
+        return HttpResponse(f"Error de conexión con Stripe: {e}", status=500)
+
+    shipping_address_id = request.session.get('shipping_address_id')
+    if not shipping_address_id:
+        messages.error(request, "Por favor, selecciona una dirección de envío.")
+        return redirect('orders:checkout')
+
+    try:
+        shipping_address = ShippingAddress.objects.get(id=shipping_address_id, user=request.user)
+    except ShippingAddress.DoesNotExist:
+        messages.error(request, "La dirección de envío seleccionada no es válida.")
+        return redirect('orders:checkout')
+
+    line_items = []
+
+    for product_id, quantity in cart_data.items():
+        try:
+            product = Product.objects.get(id=product_id)
+        except Product.DoesNotExist:
+            return redirect('orders:cart')
+
+        price_to_use = product.get_discounted_price() or Decimal('0.00')
+        # Asegurarse de que el monto sea un entero en centavos
+        unit_amount_cents = int((price_to_use * 100).quantize(Decimal('1.'), rounding=ROUND_HALF_UP))
+
+        if unit_amount_cents <= 0:
+            print(f"❌ Producto ID {product_id} tiene precio 0 o negativo. Se omite.")
+            continue
+
+        line_items.append({
+            'price_data': {
+                'currency': 'usd',
+                'product_data': {'name': product.name},
+                'unit_amount': unit_amount_cents,
+            },
+            'quantity': int(quantity),
+        })
+
+    if not line_items:
+        return HttpResponse("Error crítico: El carrito está vacío o todos los precios son inválidos.", status=500)
+
+    stripe_coupon_id = request.session.get('stripe_coupon_id')
+    discount_parameters = []
+
+    if stripe_coupon_id:
+        try:
+            stripe.Coupon.retrieve(stripe_coupon_id)
+            discount_parameters.append({'coupon': stripe_coupon_id})
+        # CORRECCIÓN: Usar stripe.InvalidRequestError
+        except stripe.InvalidRequestError as e:
+            print(f"⚠️ Cupón Stripe inválido ({stripe_coupon_id}): {e}. Eliminando de la sesión.")
+            messages.warning(request, "El cupón de descuento ya no es válido.")
+            request.session.pop('stripe_coupon_id', None)
+            request.session.pop('coupon_code', None)
+
+    try:
+        # Uso de reverse para URLS correctas y robustas
+        success_url = request.build_absolute_uri(
+            reverse('orders:payment_successful')) + '?session_id={CHECKOUT_SESSION_ID}'
+        cancel_url = request.build_absolute_uri(reverse('orders:order_cancel')) # Corregido a order_cancel
+
+        checkout_session = stripe.checkout.Session.create(
+            payment_method_types=['card'],
+            line_items=line_items,
+            mode='payment',
+            customer_email=request.user.email,
+            success_url=success_url,
+            cancel_url=cancel_url,
+            metadata={
+                'coupon_code': request.session.get('coupon_code', 'N/A'),
+                'stripe_coupon_id': stripe_coupon_id or 'N/A',
+                'user_id': request.user.id
+            },
+            discounts=discount_parameters
+        )
+
+        # Guardar el session_id temporalmente para la verificación en payment_successful
+        request.session['stripe_session_id'] = checkout_session.id
+
+        return redirect(checkout_session.url, code=303)
+
+    # CORRECCIÓN: Usar stripe.InvalidRequestError
+    except stripe.InvalidRequestError as e:
+        print(f"❌ ERROR CRÍTICO DE STRIPE (InvalidRequestError): {e}")
+        messages.error(request, f"Error al configurar el pago (Stripe error): {e}")
+        return redirect('orders:checkout')
+
+    except Exception as e:
+        print(f"❌ ERROR GENERAL: {e}")
+        messages.error(request, "Hubo un error al crear la sesión de pago. Por favor, inténtelo de nuevo.")
+        return redirect('orders:checkout')
+
+
+@login_required
+def checkout_view(request):
+    # Vista consolidada en 'checkout'. Redirección de seguridad.
+    return redirect('orders:checkout')
+
+
+@require_POST
+def apply_coupon(request):
+    code = request.POST.get('code')
+    if 'coupon_code' in request.session:
+        del request.session['coupon_code']
+    if 'stripe_coupon_id' in request.session:
+        del request.session['stripe_coupon_id']
+    if not code:
+        messages.error(request, "El campo del código de cupón no puede estar vacío.")
+        return redirect('orders:cart')
+    try:
+        coupon = Coupon.objects.get(code__iexact=code, active=True)
+        if not coupon.is_valid():
+            messages.error(request, "Este cupón ya no es válido o ha expirado.")
+            return redirect('orders:cart')
+        try:
+            stripe_coupon_id = get_or_create_stripe_coupon(coupon)
+        except Exception as e:
+            print(f"Error al sincronizar cupón con Stripe: {e}")
+            messages.error(request, "El cupón no se pudo aplicar en este momento. Inténtalo de nuevo.")
+            return redirect('orders:cart')
+        request.session['coupon_code'] = coupon.code
+        request.session['stripe_coupon_id'] = stripe_coupon_id
+
+        messages.success(request, f"Cupón '{coupon.code}' aplicado correctamente. ¡El descuento ya está activo!")
+
+    except Coupon.DoesNotExist:
+        messages.error(request, "El código de cupón introducido no es válido.")
+
+    return redirect('orders:cart')
+
+
+def reduce_product_stock(cart_data):
+    validated_items = []
+    try:
+        with transaction.atomic():
+            for product_id_str, quantity_raw in cart_data.items():
+
+                # Convertir a entero el ID (viene como string de la sesión)
+                product_id = int(product_id_str)
+                quantity = int(quantity_raw)
+
+                # Bloquea la fila para evitar que otro usuario la modifique al mismo tiempo
+                product = Product.objects.select_for_update().get(id=product_id)
+
+                if product.stock < quantity:
+                    # Lanza un error específico que Django puede capturar y revertir la transacción.
+                    raise ValueError(
+                        f"Stock insuficiente para '{product.name}'. "
+                        f"Disponible: {product.stock}, Solicitado: {quantity}."
+                    )
+
+                # Almacenamos el objeto y la cantidad para la fase de actualización
+                validated_items.append({
+                    'product': product,
+                    'quantity': quantity
+                })
+
+            # === Fase 2: Actualizar Stock (Solo si la validación fue exitosa) ===
+            for item in validated_items:
+                product = item['product']
+                quantity = item['quantity']
+
+                product.stock -= quantity
+                product.save()
+
+    # === Manejo de Excepciones ===
+    except Product.DoesNotExist:
+        # Se activa si el producto_id no se encuentra.
+        error_message = f"Error Crítico: Un producto necesario ya no existe en la base de datos."
+        print(f"[ERROR] {error_message}")
+        raise Exception(error_message)  # Re-lanza como excepción general para manejar en la vista
+
+    except ValueError as ve:
+        # Se activa por stock insuficiente (nuestro error personalizado) o por conversión int fallida.
+        print(f"[ERROR] Validación de stock fallida: {ve}")
+        raise  # Re-lanza la excepción (con el mensaje amigable de stock insuficiente)
+
+    except Exception as e:
+        # Captura cualquier otro error de la base de datos o inesperado
+        print(f"[ERROR] Error inesperado en la transacción de stock: {e}")
+        # traceback.print_exc() # Descomentar para ver el rastreo completo en la consola
+        raise Exception("Error interno al actualizar el stock. Contacte a soporte.")
+
+@login_required
+def payment_successful(request):
+    stripe.api_key = settings.STRIPE_SECRET_KEY
+    session_id = request.GET.get('session_id')
+    cart = request.session.get('cart', {})
+
+    if not cart:
+        messages.error(request, "Error: No se encontró el carrito.")
+        return redirect('store:product_list')
+
+    # 1. Obtener datos de la sesión/carrito
+    shipping_address_id = request.session.get('shipping_address_id')
+    if not shipping_address_id:
+        messages.error(request, "Error: No se encontró la dirección de envío.")
+        return redirect('orders:checkout')
+
+    try:
+        shipping_address_obj = ShippingAddress.objects.get(id=shipping_address_id, user=request.user)
+    except ShippingAddress.DoesNotExist:
+        messages.error(request, "Error: La dirección de envío no es válida.")
+        return redirect('orders:checkout')
+
+    totals = calculate_cart_totals(request, cart)
+    final_total = totals.get('total')
+    if final_total is None:
+        messages.error(request, "Error: No se pudo calcular el total del carrito.")
+        return redirect('store:product_list')
+
+    coupon_code = request.session.get('coupon_code')
+    is_paid_status = False
+
+    # Declaramos 'session' y 'order' fuera de los bloques try/except
+    session = None
+    order = None
+
+    # 2. Manejo de Órdenes Pagadas (con session_id) o Gratuitas (sin session_id)
+    if session_id:
+        # 2a. Orden de pago (Stripe)
+        try:
+            # Si la orden ya fue procesada (evita duplicados)
+            if Order.objects.filter(stripe_session_id=session_id).exists():
+                order = Order.objects.get(stripe_session_id=session_id)
+                messages.info(request, f"El pedido #{order.id} ya había sido procesado.")
+
+                # ... (Limpieza de sesión y redirección omitida para simplificar este flujo) ...
+                if request.session.get('stripe_session_id') == session_id:
+                    for key in ['cart', 'shipping_address_id', 'coupon_code', 'stripe_session_id', 'stripe_coupon_id']:
+                        request.session.pop(key, None)
+
+                return render(request, 'orders/payment_successful.html', {'order': order})
+
+            # Si no existe, recupera la sesión de Stripe
+            session = stripe.checkout.Session.retrieve(session_id)
+
+            # === MODIFICACIÓN PARA DEBUGGING: IGNORAR ESTADO DE PAGO (SOLO PARA PRUEBAS) ===
+            if session.payment_status != "paid":
+                print(
+                    f"DEBUG: Pago de Stripe no confirmado. Estado: {session.payment_status}. CONTINUANDO A LA CREACIÓN DE ORDEN PARA DEBUG.")
+                messages.warning(request,
+                                 f"ADVERTENCIA: Stripe no confirmó el pago (Estado: {session.payment_status}), pero se procederá a la creación de la orden para verificar el flujo.")
+                # Aquí es donde estaba el redirect('orders:order_cancel') o redirect('orders:checkout')
+
+            is_paid_status = (session.payment_status == "paid")
+
+        # CORRECCIÓN: Usar stripe.InvalidRequestError
+        except stripe.InvalidRequestError as e:
+            print(f"Error de Stripe al recuperar la sesión: {e}")
+            messages.error(request, "Error de verificación de pago con Stripe. (Sesión no encontrada)")
+            return redirect('orders:checkout')
+
+        except Exception as e:
+            print(f"Error inesperado al procesar Stripe Session ID: {e}")
+            messages.error(request, "Ocurrió un error inesperado al verificar el pago. Intenta nuevamente.")
+            return redirect('orders:checkout')
+
+    else:
+        # 2b. Orden Gratuita ($0) - Proviene de la redirección de process_payment
+        if final_total > Decimal('0.00'):
+            # El total es mayor a cero, pero no hay session_id. Error de flujo.
+            messages.error(request, "Error: Total mayor a cero pero sin sesión de pago.")
+            return redirect('orders:checkout')
+
+        is_paid_status = True
+        session_id = None  # Es una orden gratuita
+
+    # Si la orden ya fue creada por el manejo de duplicados, la usamos.
+    if order:
+        return render(request, 'orders/payment_successful.html', {'order': order})
+
+    # 3. Creación de la orden en la BD
+    try:
+        with transaction.atomic():
+            # Reducir stock *solo una vez*
+            reduce_product_stock(cart)
+
+            order = Order.objects.create(
+                user=request.user,
+                total_paid=Decimal(str(final_total)),
+                is_paid=is_paid_status,
+                status='paid' if is_paid_status else 'failed',  # Asignar estado basado en is_paid_status
+                stripe_session_id=session_id,
+                coupon_code=coupon_code,
+                shipping_address_obj=shipping_address_obj,
+                first_name=getattr(shipping_address_obj, 'first_name', request.user.first_name or 'N/A'),
+                last_name=getattr(shipping_address_obj, 'last_name', request.user.last_name or 'N/A'),
+                customer_email=request.user.email,
+                shipping_address=getattr(shipping_address_obj, 'street_address', 'Dirección no especificada'),
+                city=getattr(shipping_address_obj, 'city', 'N/A'),
+                country=getattr(shipping_address_obj, 'country', 'N/A'),
+                zip_code=getattr(shipping_address_obj, 'postal_code', ''),
+            )
+
+            for product_id, quantity in cart.items():
+                try:
+                    product = Product.objects.get(id=product_id)
+                    OrderItem.objects.create(
+                        order=order,
+                        product=product,
+                        price=product.get_discounted_price(),
+                        quantity=int(quantity)
+                    )
+                except Product.DoesNotExist:
+                    print(f"Producto con ID {product_id} no encontrado. Saltando.")
+                    continue
+
+        # 4. Limpieza de la sesión y respuesta final
+        for key in ['cart', 'shipping_address_id', 'coupon_code', 'stripe_coupon_id', 'stripe_session_id']:
+            request.session.pop(key, None)
+
+        messages.success(request, f"¡Tu pedido #{order.id} ha sido procesado con éxito!")
+        return render(request, 'orders/payment_successful.html', {'order': order})
+
+    except Exception as e:
+        traceback.print_exc()
+        print(f"❌ ERROR CRÍTICO FINAL EN CREACIÓN DE ORDEN: {e}")
+        messages.error(request, "Ocurrió un error al finalizar tu pedido. Intenta nuevamente o contacta a soporte.")
+        return redirect('orders:checkout')

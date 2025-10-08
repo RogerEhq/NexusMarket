@@ -1,6 +1,7 @@
 # store/forms.py
 from django import forms
-from .models import ShippingAddress
+from .models import ShippingAddress, Review
+
 
 class ShippingAddressForm(forms.ModelForm):
     class Meta:
@@ -13,3 +14,16 @@ class ShippingAddressForm(forms.ModelForm):
             'postal_code': 'Código Postal',
             'country': 'País',
         }
+
+
+class ReviewForm(forms.ModelForm):
+    # Hacemos el campo de comentario y rating obligatorios
+    comment = forms.CharField(widget=forms.Textarea(attrs={'rows': 4}), required=True)
+    rating = forms.IntegerField(
+        widget=forms.HiddenInput(),
+        required=True
+    )
+
+    class Meta:
+        model = Review
+        fields = ['rating', 'comment']

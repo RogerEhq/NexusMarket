@@ -139,10 +139,5 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 LOGIN_URL = '/accounts/login/'
 
 
-# IMPORTAR CLAVES SECRETAS DESDE ARCHIVO LOCAL IGNORADO
-try:
-    from .local_secrets import *
-except ImportError:
-    # Definiciones de claves por defecto o desde variables de entorno para producción
-    STRIPE_PUBLIC_KEY = ''
-    STRIPE_SECRET_KEY = ''
+STRIPE_PUBLIC_KEY = ''
+STRIPE_SECRET_KEY = ''

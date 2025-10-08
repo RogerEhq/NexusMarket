@@ -5,6 +5,9 @@
 
 {% block content %}
 <style>
+    /* ---------------------------------------------------------------------- */
+    /* ESTILOS EXISTENTES (NO MODIFICADOS) */
+    /* ---------------------------------------------------------------------- */
     .product-detail-container {
         max-width: 900px;
         margin: 2rem auto;
@@ -16,118 +19,122 @@
         align-items: flex-start;
         gap: 2rem;
     }
+    .product-image-section { flex: 1; display: flex; flex-direction: column; align-items: center; }
+    .main-image { max-width: 100%; height: auto; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 1.5rem; }
+    .image-gallery { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
+    .image-gallery img { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; border: 2px solid transparent; cursor: pointer; transition: border-color 0.3s ease; }
+    .image-gallery img:hover, .image-gallery img.active { border-color: var(--primary-color); }
+    .product-info-section { flex: 1.5; display: flex; flex-direction: column; }
+    .product-info-section h1 { font-size: 2.8rem; margin-top: 0; margin-bottom: 0.5rem; color: var(--text-color); font-weight: 800; }
+    .price-container { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+    .original-price { font-size: 1.8rem; color: #999; text-decoration: line-through; margin: 0; }
+    .discounted-price { font-size: 2.5rem; font-weight: 700; color: red; margin: 0; }
+    .normal-price { font-size: 2.5rem; font-weight: 700; color: var(--primary-color); margin: 0; }
+    .product-info-section .stock { font-size: 1.1rem; color: #555; margin-bottom: 2rem; font-weight: 600; }
+    .product-info-section .product-description { font-size: 1rem; line-height: 1.6; color: #666; margin-bottom: 2rem; text-align: justify; }
+    .add-to-cart-btn { background-color: var(--secondary-color); border: 2px solid var(--secondary-color); color: var(--text-color); font-weight: 700; border-radius: 999px; padding: 0.75rem 2.5rem; cursor: pointer; transition: all 0.3s ease-in-out; font-size: 1.1rem; text-decoration: none; text-align: center; }
+    .add-to-cart-btn:hover { background-color: var(--primary-color); border-color: var(--primary-color); color: #fff; }
 
-    .product-image-section {
-        flex: 1;
-        display: flex;
-        flex-direction: column; /* Cambiado a columna para la galería */
-        align-items: center;
+    /* ---------------------------------------------------------------------- */
+    /* ESTILOS DE COMENTARIOS MEJORADOS Y SCROLL */
+    /* ---------------------------------------------------------------------- */
+    .reviews-container {
+        max-width: 900px;
+        margin: 2rem auto;
+        background-color: #fff;
+        padding: 2rem 3rem;
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.08);
     }
-
-    .main-image {
-        max-width: 100%;
-        height: auto;
-        border-radius: 12px;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-        margin-bottom: 1.5rem; /* Espacio para la galería de miniaturas */
+    .review-form-section h3 {
+        color: var(--primary-color);
+        margin-bottom: 1.5rem;
+        border-bottom: 2px solid #eee;
+        padding-bottom: 0.5rem;
     }
-
-    .image-gallery {
-        display: flex;
-        gap: 1rem;
-        flex-wrap: wrap;
-        justify-content: center;
+    .rating-container {
+        margin-bottom: 1.5rem;
     }
-
-    .image-gallery img {
-        width: 80px;
-        height: 80px;
-        object-fit: cover;
-        border-radius: 8px;
-        border: 2px solid transparent;
+    .rating-stars {
+        font-size: 2rem;
+        color: #ffc107; /* Color dorado para las estrellas */
         cursor: pointer;
-        transition: border-color 0.3s ease;
     }
-
-    .image-gallery img:hover, .image-gallery img.active {
-        border-color: var(--primary-color);
+    .rating-stars span {
+        transition: color 0.2s;
     }
-
-    .product-info-section {
-        flex: 1.5;
-        display: flex;
-        flex-direction: column;
+    /* Estilos para la lista de comentarios (sección con scroll) */
+    .review-list {
+        max-height: 500px; /* Altura máxima (ajusta a tu gusto) */
+        overflow-y: auto; /* Activa el scroll vertical si el contenido excede la altura */
+        padding-right: 15px; /* Espacio para que el scroll no choque con el texto */
     }
-
-    .product-info-section h1 {
-        font-size: 2.8rem;
-        margin-top: 0;
-        margin-bottom: 0.5rem;
-        color: var(--text-color);
-        font-weight: 800;
-    }
-
-    .price-container {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
+    /* Estilos del ítem de comentario */
+    .review-list-item {
+        border: 1px solid #f0f0f0;
+        background-color: #f9f9f9;
+        border-radius: 8px;
+        padding: 1.5rem;
         margin-bottom: 1rem;
+        transition: box-shadow 0.3s ease;
     }
-
-    .original-price {
-        font-size: 1.8rem;
-        color: #999;
-        text-decoration: line-through;
-        margin: 0;
+    .review-list-item:hover {
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
     }
-
-    .discounted-price {
-        font-size: 2.5rem;
+    .review-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.5rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px dashed #ddd;
+    }
+    .review-header strong {
+        color: var(--text-color);
         font-weight: 700;
-        color: red; /* Precio con descuento en rojo */
-        margin: 0;
+        font-size: 1.1rem;
     }
-
-    .normal-price {
-        font-size: 2.5rem;
+    .review-header small {
+        color: #777;
+        font-size: 0.9rem;
+    }
+    .avg-rating {
+        font-size: 1.5rem;
         font-weight: 700;
         color: var(--primary-color);
-        margin: 0;
+        margin-bottom: 1rem;
     }
-
-    .product-info-section .stock {
-        font-size: 1.1rem;
-        color: #555;
-        margin-bottom: 2rem;
+    .review-submit-btn {
+        background-color: var(--secondary-color);
+        color: #fff;
+        border: none;
+        padding: 0.6rem 2rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background-color 0.3s;
         font-weight: 600;
     }
-
-    .product-info-section .product-description {
-        font-size: 1rem;
-        line-height: 1.6;
-        color: #666;
-        margin-bottom: 2rem;
-        text-align: justify;
+    .review-submit-btn:hover {
+        background-color: #008080; /* Un tono más oscuro */
     }
-
-    .add-to-cart-btn {
-        background-color: var(--secondary-color);
-        border: 2px solid var(--secondary-color);
-        color: var(--text-color);
-        font-weight: 700;
-        border-radius: 999px;
-        padding: 0.75rem 2.5rem;
-        cursor: pointer;
-        transition: all 0.3s ease-in-out;
-        font-size: 1.1rem;
-        text-decoration: none;
-        text-align: center;
+    .rating-display span {
+        font-size: 1.2rem; /* Estrellas más pequeñas en la lista */
     }
-
-    .add-to-cart-btn:hover {
+    .review-list-item p {
+        margin-top: 1rem;
+        color: #555;
+    }
+    /* Estilo del scrollbar para mejor apariencia (Opcional, funciona en Webkit/Chrome/Firefox) */
+    .review-list::-webkit-scrollbar {
+        width: 8px;
+    }
+    .review-list::-webkit-scrollbar-thumb {
         background-color: var(--primary-color);
-        border-color: var(--primary-color);
-        color: #fff;
+        border-radius: 10px;
+    }
+    .review-list::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 10px;
     }
 </style>
 
@@ -138,27 +145,68 @@
         const mainImage = document.getElementById('main-product-image');
         const thumbnails = document.querySelectorAll('.image-gallery img');
 
-        // Asignar la clase 'active' a la primera miniatura al cargar la página
+        // Lógica de Galería
         if (thumbnails.length > 0) {
             thumbnails[0].classList.add('active');
         }
 
         thumbnails.forEach(thumbnail => {
             thumbnail.addEventListener('click', function() {
-                // Eliminar la clase 'active' de todas las miniaturas
                 thumbnails.forEach(img => img.classList.remove('active'));
-
-                // Asignar la clase 'active' a la miniatura clickeada
                 this.classList.add('active');
-
-                // Cambiar la imagen principal
                 mainImage.src = this.src;
             });
         });
-    });
 
-    document.body.addEventListener('htmx:configRequest', function (event) {
-        event.detail.headers['X-CSRFToken'] = document.querySelector('meta[name="csrf-token"]').content;
+        // Lógica para HTMX y CSRF
+        document.body.addEventListener('htmx:configRequest', function (event) {
+            event.detail.headers['X-CSRFToken'] = document.querySelector('meta[name="csrf-token"]').content;
+        });
+
+        // ----------------------------------------------------------------------
+        // Lógica de Estrellas para Rating
+        // ----------------------------------------------------------------------
+        const ratingInput = document.getElementById('id_rating');
+        const ratingContainer = document.getElementById('rating-stars-container');
+
+        if (ratingContainer && ratingInput) {
+            // Inicializar estrellas según el valor actual (si hay reseña previa)
+            const initialRating = ratingInput.value ? parseInt(ratingInput.value) : 5;
+            updateStarDisplay(initialRating);
+
+            ratingContainer.addEventListener('mouseover', function(e) {
+                if (e.target.tagName === 'SPAN') {
+                    const ratingValue = parseInt(e.target.getAttribute('data-rating'));
+                    highlightStars(ratingValue);
+                }
+            });
+
+            ratingContainer.addEventListener('mouseout', function() {
+                updateStarDisplay(ratingInput.value ? parseInt(ratingInput.value) : 0);
+            });
+
+            ratingContainer.addEventListener('click', function(e) {
+                if (e.target.tagName === 'SPAN') {
+                    const ratingValue = parseInt(e.target.getAttribute('data-rating'));
+                    ratingInput.value = ratingValue; // Establece el valor en el campo oculto
+                    updateStarDisplay(ratingValue); // Fija la visualización
+                }
+            });
+
+            function highlightStars(count) {
+                const stars = ratingContainer.querySelectorAll('span');
+                stars.forEach((star, index) => {
+                    star.style.color = index < count ? '#ffc107' : '#ccc';
+                });
+            }
+
+            function updateStarDisplay(count) {
+                const stars = ratingContainer.querySelectorAll('span');
+                stars.forEach((star, index) => {
+                    star.style.color = index < count ? '#ffc107' : '#ccc';
+                });
+            }
+        }
     });
 </script>
 
@@ -166,7 +214,6 @@
     <div class="product-image-section">
         {% if product.images.all %}
             <img id="main-product-image" src="{{ product.images.first.image.url }}" alt="{{ product.name }}" class="main-image">
-
             <div class="image-gallery">
                 {% for image in product.images.all %}
                     <img src="{{ image.image.url }}" alt="Vista del producto {{ forloop.counter }}">
@@ -183,6 +230,15 @@
 
     <div class="product-info-section">
         <h1>{{ product.name }}</h1>
+
+        {% if average_rating %}
+            <div class="avg-rating">
+                {% for i in "12345"|make_list %}
+                    <span style="color: {% if forloop.counter <= average_rating|floatformat:0 %}#ffc107{% else %}#ccc{% endif %};">★</span>
+                {% endfor %}
+                ({{ average_rating|floatformat:1 }} / 5)
+            </div>
+        {% endif %}
 
         <div class="price-container">
             {% if product.on_sale %}
@@ -204,6 +260,68 @@
             <input type="hidden" name="quantity" value="1">
             <button type="submit" class="add-to-cart-btn">Añadir al Carrito</button>
         </form>
+    </div>
+</div>
+
+<div class="reviews-container">
+    <div class="review-form-section">
+        <h3>{% if user_review %}Editar{% else %}Escribe{% endif %} tu Reseña</h3>
+
+        {% if request.user.is_authenticated %}
+            <form method="post" action="{% url 'store:product_detail' pk=product.pk %}">
+                {% csrf_token %}
+
+                <div class="rating-container">
+                    <p>Tu valoración:</p>
+                    <div id="rating-stars-container" class="rating-stars">
+                        {% for i in "12345"|make_list %}
+                            <span data-rating="{{ forloop.counter }}">★</span>
+                        {% endfor %}
+                    </div>
+                    {{ review_form.rating }}
+                </div>
+
+                {{ review_form.comment }}
+                {% if review_form.comment.errors %}
+                    <p style="color: red;">{{ review_form.comment.errors }}</p>
+                {% endif %}
+
+                <button type="submit" name="review_submit" class="review-submit-btn">
+                    {% if user_review %}Actualizar Reseña{% else %}Enviar Reseña{% endif %}
+                </button>
+            </form>
+        {% else %}
+            <p>Debes <a href="{% url 'login' %}">iniciar sesión</a> para dejar una reseña sobre este producto.</p>
+        {% endif %}
+    </div>
+
+    <hr style="margin: 2rem 0;">
+
+    <div class="review-list-section">
+        <h2>Comentarios de Clientes ({{ reviews.count }})</h2>
+
+        {% if reviews %}
+            <div class="review-list">
+                {% for review in reviews %}
+                    <div class="review-list-item">
+                        <div class="review-header">
+                            <strong>{{ review.user.username }}</strong>
+                            <small>({{ review.created_at|date:"d M, Y" }})</small>
+                        </div>
+
+                        <div class="rating-display">
+                            {% for i in "12345"|make_list %}
+                                <span style="color: {% if forloop.counter <= review.rating %}#ffc107{% else %}#ccc{% endif %};">★</span>
+                            {% endfor %}
+                        </div>
+
+                        <p>{{ review.comment }}</p>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p>Aún no hay comentarios para este producto. ¡Sé el primero en valorarlo!</p>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

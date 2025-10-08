@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block title %}Pedido Confirmado - #{{ order.id }}{% endblock %}
+
+{% block content %}
+<style>
+    .order-summary-card {
+        max-width: 700px;
+        margin: 50px auto;
+        padding: 40px;
+        background-color: #ffffff;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        text-align: center;
+        border-left: 5px solid #4CAF50; /* Línea de color de éxito */
+    }
+    .icon-success {
+        font-size: 4em;
+        color: #4CAF50;
+        margin-bottom: 15px;
+    }
+    .order-details-table {
+        width: 100%;
+        margin-top: 30px;
+        border-collapse: collapse;
+        text-align: left;
+    }
+    .order-details-table th, .order-details-table td {
+        padding: 10px 0;
+        border-bottom: 1px solid #eee;
+    }
+    .order-details-table th {
+        width: 40%;
+        color: #555;
+        font-weight: normal;
+    }
+    .order-details-table td {
+        font-weight: 600;
+        color: #333;
+    }
+    .total-row td {
+        font-size: 1.4em;
+        color: #2196F3;
+        font-weight: bold;
+        border-bottom: none;
+        padding-top: 15px;
+    }
+    .continue-btn {
+        display: inline-block;
+        padding: 12px 25px;
+        margin-top: 30px;
+        background-color: #00bcd4;
+        color: white;
+        text-decoration: none;
+        border-radius: 6px;
+        font-size: 1.1em;
+        transition: background-color 0.3s;
+    }
+    .continue-btn:hover {
+        background-color: #0097a7;
+    }
+</style>
+
+<div class="order-summary-card">
+    <div class="icon-success">✔️</div>
+    <h1 style="color: #4CAF50;">¡Pedido Exitoso!</h1>
+    <p style="font-size: 1.2em; color: #333;">
+        Gracias por tu compra, **{{ order.user.username }}**. Tu pedido ha sido confirmado.
+    </p>
+    <p style="color: #777;">
+        Recibirás una confirmación en tu correo electrónico: {{ order.customer_email }}.
+    </p>
+
+    <h2>Resumen del Pedido #{{ order.id }}</h2>
+
+    <table class="order-details-table">
+        <tbody>
+            <tr>
+                <th>Total Pagado</th>
+                <td class="total-row-amount">${{ order.total_paid|floatformat:2 }} USD</td>
+            </tr>
+            <tr>
+                <th>Método de Pago</th>
+                <td>Stripe Checkout</td>
+            </tr>
+            <tr>
+                <th>Fecha del Pedido</th>
+                <td>{{ order.created_at|date:"d M, Y" }}</td>
+            </tr>
+            <tr>
+                <th>Dirección de Envío</th>
+                <td>
+                    {{ order.shipping_address }}<br>
+                    {{ order.city }}, {{ order.country }}, {{ order.zip_code }}
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3 style="margin-top: 30px; border-bottom: 1px solid #ddd; padding-bottom: 10px;">Artículos Comprados</h3>
+    
+    <ul style="list-style: none; padding: 0;">
+        {% for item in order.items.all %}
+        <li style="display: flex; justify-content: space-between; padding: 5px 0; font-size: 0.95em; color: #555;">
+            <span>{{ item.product.name }} (x{{ item.quantity }})</span>
+            <span>${{ item.price|floatformat:2 }} c/u</span>
+        </li>
+        {% endfor %}
+    </ul>
+    
+    <a href="{% url 'store:product_list' %}" class="continue-btn">
+        Continuar Comprando
+    </a>
+</div>
+{% endblock %}

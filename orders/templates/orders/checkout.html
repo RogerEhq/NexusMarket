@@ -249,7 +249,12 @@
         <ul class="summary-list">
             {% for item in cart_items %}
             <li class="summary-item">
-                <span>{{ item.product.name }} (x{{ item.quantity }})</span>
+                <span>
+                    {{ item.product.name }} (x{{ item.quantity }})
+                    <small style="display: block; font-weight: normal; color: #777;">
+                        @ ${{ item.product.get_discounted_price|floatformat:2 }} / unidad
+                    </small>
+                </span>
                 <span>${{ item.subtotal|floatformat:2 }}</span>
             </li>
             {% endfor %}
@@ -261,18 +266,18 @@
         </div>
 
         {% if coupon and discount > 0 %}
-            <div class="summary-line" style="color: red;">
+            <div class="summary-line" style="color: red; font-weight: 700;">
                 <span>Descuento ({{ coupon.code }}):</span>
                 <span>-${{ discount|floatformat:2 }}</span>
             </div>
         {% endif %}
 
         <div class="summary-total">
-            <span>Total</span>
+            <span>Total a Pagar</span>
             <span>${{ total|floatformat:2 }}</span>
         </div>
 
-        <a href="{% url 'orders:checkout' %}" class="submit-button">Proceder al Pago</a>
+        <a href="{% url 'orders:process_payment' %}" class="submit-button">Proceder al Pago</a>
     </div>
 </div>
 {% endblock %}

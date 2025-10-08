@@ -1,14 +1,18 @@
 # store/views.py
+from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponseRedirect, HttpResponse
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 import stripe
-from .models import Product, Order, OrderItem, Category
+
+from .forms import ReviewForm
+from .models import Product, Order, OrderItem, Category, Review
 from orders.forms import AddToCartForm
-from django.db.models import Q
+from django.db.models import Q, Avg
 from .models import Product
+
 
 
 # Set your Stripe secret key
@@ -44,14 +48,57 @@ def product_list_view(request, category_slug=None):
 
 def product_detail_view(request, pk):
     product = get_object_or_404(Product, pk=pk)
+
+    # 1. LÓGICA EXISTENTE DEL CARRITO
     form = AddToCartForm(initial={'product_id': product.id})
     cart = request.session.get('cart', {})
     total_items = sum(cart.values())
-    return render(request, 'store/product_detail.html', {
+
+    # 2. LÓGICA DE COMENTARIOS
+    reviews = Review.objects.filter(product=product, is_approved=True)
+    average_rating = reviews.aggregate(Avg('rating'))['rating__avg']
+
+    user_review = None
+    review_form = None
+
+    if request.user.is_authenticated:
+        # Intentar obtener la reseña del usuario actual
+        try:
+            user_review = Review.objects.get(product=product, user=request.user)
+        except Review.DoesNotExist:
+            pass
+
+        if request.method == 'POST' and 'review_submit' in request.POST:
+            # Procesar el formulario de reseña
+            review_form = ReviewForm(request.POST, instance=user_review)
+            if review_form.is_valid():
+                review = review_form.save(commit=False)
+                review.product = product
+                review.user = request.user
+                review.save()
+                messages.success(request, "Tu reseña ha sido guardada/actualizada.")
+                return redirect('store:product_detail', pk=product.pk)  # Redirige para evitar reenvío
+            else:
+                messages.error(request, "Error al enviar la reseña. Revisa los campos.")
+        else:
+            # Inicializar el formulario para GET
+            review_form = ReviewForm(instance=user_review)
+    else:
+        # Si el usuario no está autenticado, solo mostramos el formulario vacío
+        review_form = ReviewForm()
+
+    context = {
         'product': product,
-        'form': form,
-        'cart_count': total_items
-    })
+        'form': form,  # Formulario AddToCart (EXISTENTE)
+        'cart_count': total_items,  # Conteo del carrito (EXISTENTE)
+
+        # Nuevos datos para Comentarios/Reseñas
+        'reviews': reviews,
+        'review_form': review_form,
+        'user_review': user_review,
+        'average_rating': average_rating,
+    }
+    return render(request, 'store/product_detail.html', context)
 
 
 def add_to_cart(request):
@@ -201,3 +248,51 @@ def search_results(request):
         'products': products
     }
     return render(request, 'store/search_results.html', context)
+
+
+stripe.api_key = settings.STRIPE_SECRET_KEY
+
+
+def get_or_create_stripe_coupon(coupon_obj):
+    """
+    Verifica si un cupón de Django existe en Stripe. Si no existe, lo crea.
+    Retorna el ID del cupón de Stripe.
+    """
+    # 1. Intentar buscar el cupón en Stripe por el ID de Django (si lo guardaste)
+    # Si tu modelo Coupon tiene un campo 'stripe_id', úsalo:
+    if coupon_obj.stripe_id:
+        try:
+            stripe.Coupon.retrieve(coupon_obj.stripe_id)
+            return coupon_obj.stripe_id
+        except stripe.error.InvalidRequestError:
+            # El ID guardado no existe en Stripe, lo recrearemos.
+            pass
+
+            # 2. Si no se encuentra, crear el cupón en Stripe
+
+    # Adaptar los parámetros de creación según cómo manejas tu descuento (porcentaje o monto fijo)
+    if coupon_obj.discount_type == 'percentage':
+        # Descuento en porcentaje (ej. 30%)
+        stripe_coupon = stripe.Coupon.create(
+            percent_off=coupon_obj.value,
+            duration='once',
+            id=f"django_{coupon_obj.code}_{coupon_obj.id}"  # Crea un ID único para evitar duplicados
+        )
+    elif coupon_obj.discount_type == 'fixed':
+        # Descuento de monto fijo (ej. $10.00)
+        # El monto debe estar en centavos (ej. 1000 para $10.00)
+        amount_in_cents = int(coupon_obj.value * 100)
+        stripe_coupon = stripe.Coupon.create(
+            amount_off=amount_in_cents,
+            currency='usd',  # O tu moneda base
+            duration='once',
+            id=f"django_{coupon_obj.code}_{coupon_obj.id}"
+        )
+    else:
+        raise ValueError("Tipo de descuento de cupón no soportado por Stripe.")
+
+    # 3. Opcional: Guardar el ID de Stripe de vuelta en tu modelo de Django
+    # coupon_obj.stripe_id = stripe_coupon.id
+    # coupon_obj.save()
+
+    return stripe_coupon.id

@@ -22,7 +22,7 @@ class Product(models.Model):
     description = models.TextField()
     price = models.DecimalField(max_digits=10, decimal_places=2)
     sku = models.CharField(max_length=100, unique=True)
-    stock = models.IntegerField()
+    stock = stock = models.PositiveIntegerField(default=0)
     image = models.ImageField(upload_to='products/')
     available = models.BooleanField(default=True)
 
@@ -126,3 +126,27 @@ class ProductImage(models.Model):
 
     def __str__(self):
         return f'Image for {self.product.name}'
+
+
+class Review(models.Model):
+    # Relación uno a muchos: Un producto puede tener muchas reseñas
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='reviews')
+
+    # Relación uno a muchos: Un usuario puede hacer muchas reseñas
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+
+    # Campos de la reseña
+    rating = models.IntegerField(choices=[(i, i) for i in range(1, 6)], default=5)  # 1 a 5 estrellas
+    comment = models.TextField()
+
+    # Metadatos
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_approved = models.BooleanField(default=True)  # Para moderación
+
+    class Meta:
+        ordering = ['-created_at']
+        # Opcional: Asegura que un usuario solo pueda dejar una reseña por producto
+        unique_together = ('product', 'user')
+
+    def __str__(self):
+        return f'{self.rating} stars by {self.user.username} for {self.product.name}'
