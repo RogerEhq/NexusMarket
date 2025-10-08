@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'accounts',
     'store',
     'orders',
+    'widget_tweaks',
 ]
 
 MIDDLEWARE = [

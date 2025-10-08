@@ -5,40 +5,48 @@
 
 {% block content %}
 <style>
-    /* TU ESTILO CSS ORIGINAL - NO SE HA TOCADO */
+    /* ---------------------------------------------------------------------- */
+    /* LAYOUT PRINCIPAL */
+    /* ---------------------------------------------------------------------- */
     .checkout-container {
-        max-width: 1000px;
-        margin: 2rem auto;
+        max-width: 1100px; /* Un poco más ancho */
+        margin: 2rem auto 4rem;
         display: flex;
         gap: 3rem;
         align-items: flex-start;
     }
 
+    /* ---------------------------------------------------------------------- */
+    /* SECCIÓN DE ENVÍO (Lado Izquierdo - Fondo Blanco) */
+    /* ---------------------------------------------------------------------- */
     .shipping-section {
-        flex: 1;
+        flex: 1.5; /* Más espacio para los formularios */
         padding: 3.5rem;
-        background-color: #fff;
-        border-radius: 20px;
-        box-shadow: 0 15px 40px rgba(0,0,0,0.08);
+        background-color: var(--color-white, #fff);
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+        border: 1px solid var(--gray-medium, #ddd);
     }
 
     .shipping-section h2 {
-        font-size: 2.2rem;
+        font-size: 2.5rem;
         margin-top: 0;
         margin-bottom: 2.5rem;
-        color: var(--primary-color);
+        color: var(--nav-background, #1e1e1e);
         font-weight: 800;
+        border-bottom: 3px solid var(--nav-brand-color, #4CAF50);
+        padding-bottom: 10px;
     }
 
     .shipping-section h3 {
         font-size: 1.5rem;
-        color: #444;
-        margin-top: 2rem;
+        color: var(--nav-background, #1e1e1e);
+        margin-top: 2.5rem;
         margin-bottom: 1.5rem;
-        border-bottom: 2px solid var(--gray-light);
-        padding-bottom: 0.5rem;
+        font-weight: 700;
     }
 
+    /* Lista de Direcciones Guardadas */
     .address-list {
         list-style: none;
         padding: 0;
@@ -48,21 +56,26 @@
     .address-item {
         display: flex;
         align-items: center;
-        border: 2px solid transparent;
-        border-radius: 10px;
-        padding: 1rem;
-        margin-bottom: 1rem;
+        border: 2px solid var(--gray-medium, #ddd);
+        border-radius: 12px;
+        padding: 1.2rem;
+        margin-bottom: 1.2rem;
         transition: all 0.3s ease;
         cursor: pointer;
+        background-color: var(--gray-light, #f8f9fa);
     }
 
-    .address-item:hover {
-        border-color: var(--secondary-color);
-        background-color: #fff8eb;
+    .address-item:hover,
+    .address-item input[type="radio"]:checked + label {
+        border-color: var(--nav-brand-color, #4CAF50);
+        background-color: rgba(76, 175, 80, 0.05);
+        box-shadow: 0 0 10px rgba(76, 175, 80, 0.1);
     }
 
     .address-item input[type="radio"] {
         margin-right: 1.5rem;
+        transform: scale(1.4);
+        accent-color: var(--nav-brand-color, #4CAF50);
         cursor: pointer;
     }
 
@@ -70,56 +83,87 @@
         flex-grow: 1;
         cursor: pointer;
         line-height: 1.5;
+        color: var(--text-color, #111);
     }
 
     .address-item label strong {
         font-size: 1.2rem;
-        color: var(--text-color);
+        color: var(--nav-background, #1e1e1e);
     }
 
+    /* Formularios de Dirección */
     .new-address-form p {
         margin-bottom: 1rem;
     }
 
-    .new-address-form input {
+    .new-address-form label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+        color: #444;
+    }
+
+    .new-address-form input, .new-address-form select, .new-address-form textarea {
         width: 100%;
         padding: 0.8rem;
-        border: 1px solid #ddd;
+        border: 1px solid var(--gray-medium, #ddd);
         border-radius: 8px;
         box-sizing: border-box;
+        font-size: 1rem;
+        transition: border-color 0.3s;
+    }
+
+    .new-address-form input:focus {
+        border-color: var(--nav-brand-color, #4CAF50);
+        outline: none;
+        box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.1);
     }
 
     .btn {
-        background-color: var(--primary-color);
+        background-color: var(--nav-brand-color, #4CAF50);
         color: white;
         padding: 0.8rem 1.5rem;
         border: none;
         border-radius: 8px;
         cursor: pointer;
-        transition: background-color 0.3s ease;
+        transition: background-color 0.3s ease, transform 0.2s;
+        font-weight: 600;
+        text-transform: uppercase;
     }
 
     .btn:hover {
-        background-color: #005663;
+        background-color: #388E3C;
+        transform: translateY(-1px);
     }
 
+    .btn-container {
+        margin-top: 1.5rem;
+        text-align: right;
+    }
+
+    /* ---------------------------------------------------------------------- */
+    /* RESUMEN DEL PEDIDO (Lado Derecho - Fondo Gris) */
+    /* ---------------------------------------------------------------------- */
     .order-summary-section {
         flex: 1;
         padding: 3.5rem;
-        background-color: #f5f5f5;
-        border-radius: 20px;
-        box-shadow: 0 15px 40px rgba(0,0,0,0.08);
+        background-color: var(--gray-light, #f5f5f5); /* Fondo gris claro */
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.08);
         position: sticky;
-        top: 2rem;
-        width: 100%;
+        top: 80px; /* Fija la posición para hacer scroll */
+        max-height: calc(100vh - 100px);
+        overflow-y: auto;
     }
 
     .order-summary-section h2 {
-        font-size: 2.2rem;
+        font-size: 2.5rem;
         margin-top: 0;
         margin-bottom: 2.5rem;
-        color: var(--primary-color);
+        color: var(--nav-background, #1e1e1e);
         font-weight: 800;
+        border-bottom: 1px solid var(--gray-medium, #ddd);
+        padding-bottom: 10px;
     }
 
     .summary-list {
@@ -133,53 +177,71 @@
         justify-content: space-between;
         align-items: center;
         margin-bottom: 1.2rem;
-        font-size: 1.1rem;
+        font-size: 1rem;
         color: #444;
         padding-bottom: 0.8rem;
-        border-bottom: 1px solid #eee;
+        border-bottom: 1px dashed var(--gray-medium, #ddd);
     }
 
     .summary-item span:first-child {
         font-weight: 600;
-        color: #111;
+        color: var(--text-color, #111);
     }
 
+    .summary-item small {
+        font-size: 0.85rem;
+        font-weight: 400;
+        color: #777;
+    }
+
+    /* Subtotales y Descuentos */
     .summary-line {
         display: flex;
         justify-content: space-between;
-        font-size: 1.2rem;
+        font-size: 1.1rem;
         font-weight: 600;
-        margin-bottom: 0.5rem;
-        color: #444;
+        margin-bottom: 1rem;
+        color: var(--nav-background, #1e1e1e);
     }
 
-    .summary-total {
-        font-size: 2rem;
+    .summary-line span:last-child {
+        color: var(--nav-background, #1e1e1e);
+    }
+
+    .summary-discount {
+        color: #DC3545 !important;
         font-weight: 700;
-        color: var(--text-color);
-        border-top: 4px solid var(--primary-color);
+    }
+
+    /* Total Final */
+    .summary-total {
+        font-size: 2.2rem;
+        font-weight: 800;
+        color: var(--nav-background, #1e1e1e);
+        border-top: 3px solid var(--nav-background, #1e1e1e);
         padding-top: 1.5rem;
         margin-top: 2rem;
         display: flex;
         justify-content: space-between;
     }
 
-    .summary-total span:first-child {
-        color: #111;
+    .summary-total span:last-child {
+        color: var(--nav-brand-color, #4CAF50);
     }
 
+    /* Botón de Pago */
     .submit-button {
         width: 100%;
-        background-color: var(--primary-color);
-        border: 2px solid var(--primary-color);
-        color: #fff;
-        padding: 1.2rem;
+        background-color: var(--secondary-color, #f0c14b); /* Amarillo llamativo */
+        border: 2px solid var(--secondary-color, #f0c14b);
+        color: var(--nav-button-text, #1e1e1e);
+        padding: 1.4rem;
         border-radius: 999px;
-        font-size: 1.2rem;
+        font-size: 1.4rem;
         font-weight: 700;
         cursor: pointer;
         transition: all 0.3s ease-in-out;
-        margin-top: 2.5rem;
+        margin-top: 3rem;
         text-transform: uppercase;
         letter-spacing: 1px;
         text-decoration: none;
@@ -188,22 +250,17 @@
     }
 
     .submit-button:hover {
-        background-color: var(--secondary-color);
-        border-color: var(--secondary-color);
-        color: var(--text-color);
+        background-color: var(--nav-brand-hover, #FFC107);
+        border-color: var(--nav-brand-hover, #FFC107);
+        color: var(--nav-background, #1e1e1e);
         transform: translateY(-3px);
-        box-shadow: 0 8px 20px rgba(240, 193, 75, 0.3);
-    }
-
-    .btn-container {
-        margin-top: 1.5rem;
-        text-align: right;
+        box-shadow: 0 10px 25px rgba(255, 193, 7, 0.5);
     }
 </style>
 
 <div class="checkout-container">
     <div class="shipping-section">
-        <h2>Información de Envío</h2>
+        <h2><i class="fas fa-truck" style="margin-right: 15px; color: var(--nav-brand-color);"></i> Información de Envío</h2>
 
         {% if saved_addresses %}
         <form method="post" action="{% url 'orders:checkout' %}">
@@ -217,8 +274,7 @@
                     <label for="address-{{ address.id }}">
                         <strong>{{ address.full_name }}</strong><br>
                         {{ address.street_address }}, {{ address.city }}<br>
-                        {{ address.state }}, {{ address.postal_code }}<br>
-                        {{ address.country }}
+                        {{ address.state }}, {{ address.postal_code }} - {{ address.country }}
                     </label>
                 </li>
                 {% endfor %}
@@ -228,8 +284,8 @@
             </div>
         </form>
 
-        <hr style="margin: 2rem 0;">
-        <h3>O agrega una nueva dirección:</h3>
+        <hr style="margin: 3rem 0; border-color: var(--gray-medium);">
+        <h3><i class="fas fa-plus-circle" style="margin-right: 10px; color: var(--nav-brand-color);"></i> O agrega una nueva dirección:</h3>
         {% endif %}
 
         <form method="post" action="{% url 'orders:checkout' %}">
@@ -238,20 +294,20 @@
                 {{ form.as_p }}
                 <div class="btn-container">
                     <input type="hidden" name="add_new_address" value="true">
-                    <button type="submit" class="btn">Guardar y Usar</button>
+                    <button type="submit" class="btn">Guardar y Usar Nueva</button>
                 </div>
             </div>
         </form>
     </div>
 
     <div class="order-summary-section">
-        <h2>Resumen del Pedido</h2>
+        <h2><i class="fas fa-file-invoice" style="margin-right: 15px; color: var(--nav-brand-color);"></i> Resumen del Pedido</h2>
         <ul class="summary-list">
             {% for item in cart_items %}
             <li class="summary-item">
                 <span>
                     {{ item.product.name }} (x{{ item.quantity }})
-                    <small style="display: block; font-weight: normal; color: #777;">
+                    <small>
                         @ ${{ item.product.get_discounted_price|floatformat:2 }} / unidad
                     </small>
                 </span>
@@ -266,8 +322,8 @@
         </div>
 
         {% if coupon and discount > 0 %}
-            <div class="summary-line" style="color: red; font-weight: 700;">
-                <span>Descuento ({{ coupon.code }}):</span>
+            <div class="summary-line summary-discount">
+                <span>Descuento por Cupón ({{ coupon.code }}):</span>
                 <span>-${{ discount|floatformat:2 }}</span>
             </div>
         {% endif %}
@@ -277,7 +333,9 @@
             <span>${{ total|floatformat:2 }}</span>
         </div>
 
-        <a href="{% url 'orders:process_payment' %}" class="submit-button">Proceder al Pago</a>
+        <a href="{% url 'orders:process_payment' %}" class="submit-button">
+            <i class="fas fa-lock"></i> Proceder al Pago Seguro
+        </a>
     </div>
 </div>
 {% endblock %}

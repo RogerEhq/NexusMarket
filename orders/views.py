@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.core.mail import send_mail
 from django.utils import timezone
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -31,14 +32,38 @@ def product_list_view(request):
 
 
 def product_detail_view(request, pk):
+    # Obtiene el producto. Si no existe, lanza un 404.
     product = get_object_or_404(Product, pk=pk)
-    form = AddToCartForm(initial={'product_id': product.id})
+
+    # Obtiene el stock disponible (será 0 si está agotado)
+    available_stock = product.stock
+
+    # 1. Inicializa el formulario de carrito
+    # La cantidad máxima que el usuario puede solicitar debe ser igual al stock disponible.
+    form = AddToCartForm(initial={
+        'product_id': product.id
+    })
+
+    # 2. Si hay stock disponible, ajustamos el campo de cantidad en el formulario
+    # para reflejar el límite de stock. (Asumiendo que AddToCartForm tiene un campo 'quantity').
+    if available_stock > 0:
+        # Se asume que AddToCartForm tiene un campo 'quantity'
+        form.fields['quantity'].widget.attrs['max'] = available_stock
+    else:
+        # Si no hay stock, el máximo es 0.
+        # Esto ayudará a deshabilitar el formulario si se maneja correctamente en la plantilla.
+        form.fields['quantity'].widget.attrs['max'] = 0
+
+    # 3. Datos del Carrito
     cart = request.session.get('cart', {})
     total_items = sum(cart.values())
+
+    # 4. Renderiza la plantilla
     return render(request, 'store/product_detail.html', {
         'product': product,
         'form': form,
-        'cart_count': total_items
+        'cart_count': total_items,
+        # Nota: 'product' ya contiene 'product.stock', que es lo que necesitas en el HTML.
     })
 
 
@@ -598,56 +623,88 @@ def apply_coupon(request):
     return redirect('orders:cart')
 
 
+def send_low_stock_alert(product):
+    """
+    Envía un correo electrónico al administrador notificando que un producto está agotado.
+    """
+    subject = f"🚨 ALERTA DE STOCK CRÍTICO: Producto Agotado - {product.name}"
+    message = (
+        f"El producto '{product.name}' (ID: {product.id}) ha llegado a 0 unidades en stock "
+        f"tras la última compra. Por favor, reabastece el inventario inmediatamente."
+    )
+
+    # ¡IMPORTANTE!: Reemplaza esta lista con las direcciones de correo reales
+    recipient_list = ['admin@tudominio.com', 'compras@tudominio.com']
+
+    try:
+        send_mail(
+            subject,
+            message,
+            settings.DEFAULT_FROM_EMAIL,  # Remitente configurado en settings.py
+            recipient_list,
+            fail_silently=True,  # No queremos que el fallo del correo cancele la orden
+        )
+        print(f"📧 Alerta de stock enviada para: {product.name}")
+    except Exception as e:
+        print(f"❌ ERROR al enviar alerta de stock para {product.name}: {e}")
+
+
+# ----------------------------------------------------------------------
+# Función principal actualizada
+# ----------------------------------------------------------------------
 def reduce_product_stock(cart_data):
-    validated_items = []
+    """
+    Reduce el stock de los productos y alerta al administrador si el stock llega a cero.
+    """
+
+    products_at_zero_stock = []  # Lista para almacenar productos agotados
+
     try:
         with transaction.atomic():
             for product_id_str, quantity_raw in cart_data.items():
 
-                # Convertir a entero el ID (viene como string de la sesión)
+                # Convertir a entero el ID y cantidad
                 product_id = int(product_id_str)
                 quantity = int(quantity_raw)
 
-                # Bloquea la fila para evitar que otro usuario la modifique al mismo tiempo
+                # Bloquea la fila y obtiene el producto
                 product = Product.objects.select_for_update().get(id=product_id)
 
+                # 1. Validación de Stock
                 if product.stock < quantity:
-                    # Lanza un error específico que Django puede capturar y revertir la transacción.
+                    # Lanza error si no hay suficiente stock
                     raise ValueError(
                         f"Stock insuficiente para '{product.name}'. "
                         f"Disponible: {product.stock}, Solicitado: {quantity}."
                     )
 
-                # Almacenamos el objeto y la cantidad para la fase de actualización
-                validated_items.append({
-                    'product': product,
-                    'quantity': quantity
-                })
-
-            # === Fase 2: Actualizar Stock (Solo si la validación fue exitosa) ===
-            for item in validated_items:
-                product = item['product']
-                quantity = item['quantity']
-
+                # 2. Actualización de Stock
                 product.stock -= quantity
-                product.save()
+                product.save()  # Guarda la reducción en la DB
+
+                # 3. Verificación de Alerta de Stock Cero (NUEVA LÍNEA)
+                if product.stock == 0:
+                    products_at_zero_stock.append(product)
+
+            # === Paso Final: Envío de Alertas ===
+            # Se ejecuta solo si toda la transacción de DB fue exitosa
+            for product in products_at_zero_stock:
+                send_low_stock_alert(product)
 
     # === Manejo de Excepciones ===
     except Product.DoesNotExist:
-        # Se activa si el producto_id no se encuentra.
-        error_message = f"Error Crítico: Un producto necesario ya no existe en la base de datos."
+        error_message = "Error Crítico: Un producto en el carrito ya no existe."
         print(f"[ERROR] {error_message}")
-        raise Exception(error_message)  # Re-lanza como excepción general para manejar en la vista
+        raise Exception(error_message)
 
     except ValueError as ve:
-        # Se activa por stock insuficiente (nuestro error personalizado) o por conversión int fallida.
+        # Stock insuficiente (mensaje amigable al usuario)
         print(f"[ERROR] Validación de stock fallida: {ve}")
-        raise  # Re-lanza la excepción (con el mensaje amigable de stock insuficiente)
+        raise
 
     except Exception as e:
-        # Captura cualquier otro error de la base de datos o inesperado
+        # Error de base de datos o inesperado
         print(f"[ERROR] Error inesperado en la transacción de stock: {e}")
-        # traceback.print_exc() # Descomentar para ver el rastreo completo en la consola
         raise Exception("Error interno al actualizar el stock. Contacte a soporte.")
 
 @login_required

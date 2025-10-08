@@ -3,87 +3,148 @@
 
 {% block content %}
     <style>
+        /* ---------------------------------------------------------------------- */
+        /* CONTENEDOR PRINCIPAL Y TÍTULO */
+        /* ---------------------------------------------------------------------- */
         .dashboard-container {
-            max-width: 800px;
-            margin: 2rem auto;
-            padding: 3rem;
-            background-color: #fff;
+            max-width: 850px;
+            margin: 3rem auto;
+            padding: 4rem;
+            background-color: var(--color-white, #fff);
             border-radius: 20px;
             box-shadow: 0 15px 40px rgba(0,0,0,0.1);
         }
+
         .dashboard-container h1 {
-            font-size: 2.8rem;
-            color: var(--primary-color);
-            margin-bottom: 2rem;
+            font-size: 3rem;
+            color: var(--nav-background, #1e1e1e);
+            margin-bottom: 0.5rem;
+            font-weight: 800;
         }
+
+        .welcome-message {
+            font-size: 1.1rem;
+            color: #777;
+            margin-bottom: 2.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--gray-medium, #ddd);
+        }
+
+        /* ---------------------------------------------------------------------- */
+        /* MENÚ DE ACCESO RÁPIDO */
+        /* ---------------------------------------------------------------------- */
         .dashboard-menu {
             list-style: none;
             padding: 0;
             margin: 0;
-        }
-        .dashboard-menu li {
-            margin-bottom: 1rem;
-        }
-        .dashboard-menu a {
-            display: block;
-            padding: 1.5rem 2rem;
-            background-color: #f9f9f9;
-            border-radius: 12px;
-            text-decoration: none;
-            color: #333;
-            font-size: 1.2rem;
-            font-weight: 600;
-            transition: background-color 0.3s ease-in-out;
-        }
-        .dashboard-menu a:hover {
-            background-color: var(--primary-color);
-            color: #fff;
+            /* Se ha modificado para que ocupe todo el ancho si solo hay un elemento */
+            display: grid;
+            grid-template-columns: 1fr; /* Una sola columna para un solo enlace */
+            gap: 1.5rem;
         }
 
-        /* Nuevos estilos para las direcciones de envío */
-        .address-section {
-            margin-top: 3rem;
+        .dashboard-menu li {
+            margin-bottom: 0;
         }
+
+        .dashboard-menu a {
+            display: flex;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background-color: var(--gray-light, #f9f9f9);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--nav-background, #1e1e1e);
+            font-size: 1.25rem;
+            font-weight: 700;
+            border: 2px solid var(--gray-light, #f9f9f9);
+            transition: all 0.3s ease-in-out;
+        }
+
+        .dashboard-menu a:hover {
+            background-color: var(--nav-brand-color, #4CAF50);
+            color: #fff;
+            border-color: var(--nav-brand-color, #4CAF50);
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(76, 175, 80, 0.3);
+        }
+
+        /* ---------------------------------------------------------------------- */
+        /* SECCIÓN DE DIRECCIONES DE ENVÍO */
+        /* ---------------------------------------------------------------------- */
+        .address-section {
+            margin-top: 3.5rem;
+        }
+
+        .address-section h2 {
+            font-size: 2rem;
+            color: var(--nav-background, #1e1e1e);
+            margin-bottom: 1.5rem;
+            font-weight: 700;
+            border-left: 5px solid var(--secondary-color, #f0c14b);
+            padding-left: 15px;
+        }
+
         .address-list {
             list-style: none;
             padding: 0;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
         }
+
         .address-item {
-            background-color: #f9f9f9;
-            border: 1px solid #ddd;
+            background-color: var(--gray-light, #f9f9f9);
+            border: 1px solid var(--gray-medium, #ddd);
             border-radius: 12px;
             padding: 1.5rem;
-            margin-bottom: 1.5rem;
+            margin-bottom: 0;
+            transition: box-shadow 0.3s ease;
         }
+
+        .address-item:hover {
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+
         .address-item p {
             margin: 0.5rem 0;
             line-height: 1.5;
+            color: #555;
         }
+
         .address-item .address-title {
             font-weight: 700;
-            color: var(--primary-color);
-            font-size: 1.1rem;
+            color: var(--nav-brand-color, #4CAF50);
+            font-size: 1.2rem;
+            border-bottom: 1px solid var(--gray-medium, #ddd);
+            padding-bottom: 5px;
+            margin-bottom: 10px;
         }
+
         .no-addresses {
             color: #888;
             font-style: italic;
+            font-size: 1.1rem;
+            padding: 1.5rem;
+            background-color: var(--gray-light, #f9f9f9);
+            border-radius: 12px;
         }
     </style>
 
     <div class="dashboard-container">
-        <h1>Hola, {{ user.first_name|default:user.username }}!</h1>
-        <p>Bienvenido a tu panel de control. Aquí puedes ver y gestionar tus pedidos y direcciones de envío.</p>
+        <h1><i class="fas fa-user-cog" style="margin-right: 15px; color: var(--nav-brand-color);"></i> Panel de Mi Cuenta</h1>
+        <p class="welcome-message">Bienvenido, **{{ user.first_name|default:user.username }}**. Aquí puedes ver y gestionar tus pedidos y direcciones de envío.</p>
 
         <ul class="dashboard-menu">
             <li>
-                <a href="{% url 'orders:order_history' %}">Mis Pedidos</a>
+                <a href="{% url 'orders:order_history' %}">
+                    <i class="fas fa-box-open" style="margin-right: 15px;"></i> Mis Pedidos
+                </a>
             </li>
         </ul>
 
-        <hr>
-
         <div class="address-section">
-            <h2>Mis Direcciones Guardadas</h2>
+            <h2><i class="fas fa-map-marked-alt" style="margin-right: 10px; color: var(--secondary-color);"></i> Mis Direcciones Guardadas</h2>
             {% if shipping_addresses %}
                 <ul class="address-list">
                     {% for address in shipping_addresses %}
@@ -96,7 +157,7 @@
                     {% endfor %}
                 </ul>
             {% else %}
-                <p class="no-addresses">No tienes direcciones de envío guardadas.</p>
+                <p class="no-addresses">No tienes direcciones de envío guardadas. Añade una al realizar un checkout.</p>
             {% endif %}
         </div>
     </div>

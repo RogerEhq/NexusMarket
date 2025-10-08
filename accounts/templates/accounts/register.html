@@ -4,72 +4,116 @@
 
 {% block content %}
     <style>
+        /* ---------------------------------------------------------------------- */
+        /* CONTENEDOR PRINCIPAL */
+        /* ---------------------------------------------------------------------- */
         .form-container {
-            max-width: 500px;
-            margin: 0 auto;
-            padding: 2.5rem;
-            background-color: #fff;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            max-width: 450px; /* Tamaño consistente con el login */
+            margin: 3rem auto;
+            padding: 3rem;
+            background-color: var(--color-white, #fff);
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
             text-align: center;
         }
 
         .form-container h1 {
-            font-size: 2rem;
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            color: var(--nav-background, #1e1e1e);
+            font-weight: 800;
+        }
+
+        .form-container .subtitle {
+            font-size: 1.1rem;
+            color: #777;
             margin-bottom: 2rem;
-            color: var(--text-color);
         }
 
-        .form-container p {
+        .form-container form p {
             margin-bottom: 1.5rem;
+            text-align: left;
         }
 
+        .form-container label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #444;
+            font-size: 1rem;
+        }
+
+        /* ---------------------------------------------------------------------- */
+        /* CAMPOS DE FORMULARIO */
+        /* ---------------------------------------------------------------------- */
         .form-container input[type="text"],
         .form-container input[type="password"],
         .form-container input[type="email"] {
             width: 100%;
-            padding: 0.75rem;
-            margin-bottom: 1rem;
-            border: 1px solid var(--gray-medium);
-            border-radius: 4px;
+            padding: 1rem;
+            margin-bottom: 0;
+            border: 1px solid var(--gray-medium, #ddd);
+            border-radius: 8px; /* Esquinas suaves */
             box-sizing: border-box;
             font-size: 1rem;
-            transition: border-color 0.2s ease-in-out;
+            transition: border-color 0.3s ease-in-out, box-shadow 0.3s ease;
         }
 
         .form-container input[type="text"]:focus,
         .form-container input[type="password"]:focus,
         .form-container input[type="email"]:focus {
-            border-color: var(--primary-color);
+            border-color: var(--nav-brand-color, #4CAF50); /* Verde al enfocar */
             outline: none;
+            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.2);
         }
 
-        /* Aísla el estilo del botón del formulario */
+        /* Estilo para los errores de formulario (si existen) */
+        .errorlist {
+            list-style: none;
+            color: #DC3545;
+            font-size: 0.9rem;
+            margin-top: -1rem;
+            margin-bottom: 1rem;
+            padding-left: 0;
+            font-weight: 500;
+        }
+
+        /* ---------------------------------------------------------------------- */
+        /* BOTÓN DE REGISTRO */
+        /* ---------------------------------------------------------------------- */
         .form-container button[type="submit"] {
             width: 100%;
-            background-color: var(--primary-color);
-            border: none;
+            background-color: var(--nav-brand-color, #4CAF50); /* Verde principal */
+            border: 2px solid var(--nav-brand-color, #4CAF50);
             color: #fff;
-            padding: 1rem;
+            padding: 1.1rem;
             border-radius: 999px;
-            font-size: 1.1rem;
-            font-weight: 600;
+            font-size: 1.2rem;
+            font-weight: 700;
             cursor: pointer;
-            transition: background-color 0.2s ease-in-out;
+            transition: all 0.3s ease-in-out;
+            margin-top: 1rem;
+            text-transform: uppercase;
         }
 
         .form-container button[type="submit"]:hover {
-            background-color: #e54b4b; /* Color rojo de hover */
+            background-color: var(--secondary-color, #f0c14b); /* Amarillo al pasar */
+            border-color: var(--secondary-color, #f0c14b);
+            color: var(--nav-background, #1e1e1e);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(240, 193, 75, 0.4);
         }
     </style>
 
     <div class="form-container">
         <h1>Crear Cuenta</h1>
-        <p>Completa el formulario para registrarte.</p>
+        <p class="subtitle">¡Únete a la comunidad! Completa el formulario para registrarte y empezar a comprar.</p>
         <form method="post">
             {% csrf_token %}
             {{ form.as_p }}
-            <button type="submit">Crear Cuenta</button>
+            <button type="submit">
+                <i class="fas fa-user-plus" style="margin-right: 10px;"></i> Crear Cuenta
+            </button>
         </form>
     </div>
 {% endblock %}

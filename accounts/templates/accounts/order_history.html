@@ -3,80 +3,166 @@
 
 {% block content %}
     <style>
+        /* ---------------------------------------------------------------------- */
+        /* CONTENEDOR PRINCIPAL Y TÍTULO */
+        /* ---------------------------------------------------------------------- */
         .order-history-container {
-            max-width: 1200px;
-            margin: 2rem auto;
-            padding: 3rem;
-            background-color: #fff;
+            max-width: 1000px;
+            margin: 3rem auto;
+            padding: 4rem;
+            background-color: var(--color-white, #fff);
             border-radius: 20px;
             box-shadow: 0 15px 40px rgba(0,0,0,0.1);
         }
+
         .order-history-container h1 {
-            font-size: 2.8rem;
-            color: var(--primary-color);
-            margin-bottom: 2rem;
+            font-size: 3rem;
+            color: var(--nav-background, #1e1e1e);
+            margin-bottom: 2.5rem;
+            font-weight: 800;
+            border-bottom: 3px solid var(--nav-brand-color, #4CAF50);
+            padding-bottom: 10px;
         }
 
-        /* Estilo para el contenedor con scroll */
+        /* ---------------------------------------------------------------------- */
+        /* TABLA DE PEDIDOS (Estructura Corregida para Scroll) */
+        /* ---------------------------------------------------------------------- */
+
+        /* Contenedor principal que maneja el scroll y la altura limitada */
         .table-responsive {
-            overflow-x: auto;
-            overflow-y: auto; /* Agrega esta línea para el scroll vertical */
-            max-height: 300px; /* Define la altura máxima */
-            -webkit-overflow-scrolling: touch;
+            overflow-x: auto; /* Scroll horizontal si es necesario */
+
+            /* --- EL CAMBIO CLAVE --- */
+            max-height: 250px; /* Altura máxima para 4-5 filas (depende del padding) */
+            overflow-y: auto;  /* Habilita el scroll vertical */
+
+            /* ----------------------- */
+
+            margin-bottom: 2rem;
+            border-radius: 12px;
+            border: 1px solid var(--gray-medium, #ddd);
         }
 
         .order-table {
             width: 100%;
+            min-width: 700px; /* Asegura que la tabla no se colapse en pantallas pequeñas */
             border-collapse: collapse;
-            font-size: 1.1rem;
+            font-size: 1rem;
         }
+
         .order-table th, .order-table td {
             text-align: left;
-            padding: 1rem;
-            border-bottom: 1px solid #ddd;
+            padding: 1.2rem;
+            border-bottom: 1px solid var(--gray-medium, #ddd);
         }
+
         .order-table th {
-            background-color: #f5f5f5;
-            color: #555;
+            background-color: var(--nav-brand-color, #4CAF50);
+            color: white;
             font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+
+            /* Mantiene la cabecera visible al hacer scroll */
+            position: sticky;
+            top: 0;
+            z-index: 10;
         }
-        .order-table tr:hover {
-            background-color: #f1f1f1;
+
+        .order-table td {
+            color: var(--text-color, #333);
+            font-weight: 500;
+            background-color: var(--color-white, #fff);
         }
+
+        .order-table tr:hover td {
+            background-color: var(--gray-light, #f8f9fa);
+        }
+
+        .order-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* Estilos de Estado */
+        .status-badge {
+            display: inline-block;
+            padding: 0.4rem 0.8rem;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-transform: capitalize;
+        }
+        .status-Paid { background-color: #e6f7d2; color: #52c41a; }
+        .status-Shipped { background-color: #fff1b8; color: #faad14; }
+        .status-Processing { background-color: #bae0ff; color: #1890ff; }
+
+        /* Enlace de Detalles */
         .order-detail-link {
-            color: var(--primary-color);
+            color: var(--nav-background, #1e1e1e);
             text-decoration: none;
-            font-weight: 600;
+            font-weight: 700;
+            transition: color 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .order-detail-link:hover {
+            color: var(--nav-brand-color, #4CAF50);
+        }
+
+        /* Mensaje de carrito vacío */
+        .no-orders-message {
+            text-align: center;
+            font-size: 1.2rem;
+            color: #777;
+            padding: 2rem;
+            border: 1px dashed var(--gray-medium, #ddd);
+            border-radius: 12px;
         }
     </style>
 
     <div class="order-history-container">
-        <h1>Mis Pedidos</h1>
+        <h1><i class="fas fa-history" style="margin-right: 15px; color: var(--nav-brand-color);"></i> Historial de Pedidos</h1>
+
         {% if orders %}
-            <div class="table-responsive"> <table class="order-table">
+            <div class="table-responsive">
+                <table class="order-table">
                     <thead>
                         <tr>
                             <th>Número de Pedido</th>
                             <th>Fecha</th>
                             <th>Estado</th>
                             <th>Total</th>
-                            <th>Detalles</th>
+                            <th>Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for order in orders %}
                             <tr>
-                                <td>{{ order.id }}</td>
-                                <td>{{ order.created_at|date:"F j, Y" }}</td>
-                                <td>{{ order.status }}</td>
-                                <td>${{ order.total_paid|floatformat:2 }}</td>
-                                <td><a href="{% url 'orders:order_detail' order.id %}" class="order-detail-link">Ver detalles</a></td>
+                                <td>#{{ order.id }}</td>
+                                <td>{{ order.created_at|date:"d M, Y" }}</td>
+                                <td>
+                                    <span class="status-badge status-{{ order.status }}">
+                                        {{ order.status }}
+                                    </span>
+                                </td>
+                                <td>**${{ order.total_paid|floatformat:2 }}**</td>
+                                <td>
+                                    <a href="{% url 'orders:order_detail' order.id %}" class="order-detail-link">
+                                        Ver detalles <i class="fas fa-chevron-right" style="font-size: 0.8em;"></i>
+                                    </a>
+                                </td>
                             </tr>
                         {% endfor %}
                     </tbody>
                 </table>
-            </div> {% else %}
-            <p>Aún no has realizado ningún pedido.</p>
+            </div>
+        {% else %}
+            <p class="no-orders-message">
+                <i class="fas fa-box-open" style="margin-right: 10px;"></i>
+                Aún no has realizado ningún pedido. ¡Explora nuestro catálogo para empezar!
+            </p>
         {% endif %}
     </div>
 {% endblock %}

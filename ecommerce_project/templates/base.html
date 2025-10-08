@@ -4,38 +4,46 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Mi Tienda Online{% endblock %}</title>
+    <title>{% block title %}NexusMarket{% endblock %}</title>
 
     <link rel="icon" type="image/png" href="{% static 'store/images/logo.png' %}">
 
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
     <style>
-        /* Estilos generales y variables */
+        /* ---------------------------------------------------------------------- */
+        /* PALETA Y VARIABLES GENERALES */
+        /* ---------------------------------------------------------------------- */
         :root {
-            /* Manteniendo los colores originales para el resto de la página */
+            /* Colores de acento */
             --primary-color: #007185;
             --secondary-color: #f0c14b;
             --text-color: #111;
-            --gray-light: #f8f9fa;
-            --gray-medium: #ddd;
 
-            /* Nuevas variables para el tema oscuro de la barra de navegación */
+            /* Colores de Navegación Oscura */
             --nav-background: #1e1e1e; /* Fondo oscuro de la barra */
             --nav-text-color: #e0e0e0; /* Texto claro */
-            --nav-brand-color: #4CAF50; /* Color principal para el nombre */
-            --nav-brand-hover: #FFC107; /* Color al pasar el cursor */
-            --nav-button-text: #1e1e1e;
+            --nav-brand-color: #4CAF50; /* Verde vibrante para la marca (Success) */
+            --nav-brand-hover: #FFC107; /* Amarillo/Dorado al pasar el cursor */
+            --nav-button-text: #1e1e1e; /* Texto para botones claros */
             --nav-button-hover-text: #e0e0e0;
+
+            /* Colores Neutrales */
+            --gray-light: #f2f2f2;
+            --gray-medium: #ddd;
         }
 
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background-color: #f2f2f2; /* Color de fondo claro para el cuerpo */
+            background-color: var(--gray-light);
             margin: 0;
             padding: 0;
             color: var(--text-color);
         }
 
-        /* Encabezado y Navegación */
+        /* ---------------------------------------------------------------------- */
+        /* ENCABEZADO Y NAVEGACIÓN (Dark Theme) */
+        /* ---------------------------------------------------------------------- */
         .header-nav {
             display: flex;
             justify-content: space-between;
@@ -46,40 +54,26 @@
             margin-bottom: 2rem;
         }
 
-        /* Contenedor del logo con el aro */
+        /* Logo y Marca */
         .logo-wrapper {
-            border: 2px solid white; /* Aro blanco */
-            border-radius: 50%; /* Para que sea circular */
-            padding: 5px; /* Espacio entre el aro y el logo */
+            border: 2px solid white;
+            border-radius: 50%;
+            padding: 5px;
             display: flex;
             align-items: center;
             justify-content: center;
-            transition: border-color 0.3s ease; /* Transición para el hover */
+            transition: border-color 0.3s ease;
         }
 
         .logo-wrapper:hover {
-            border-color: var(--nav-brand-color); /* Color al pasar el cursor */
+            border-color: var(--nav-brand-color);
         }
 
         .logo {
-            height: 40px; /* Ajusta el tamaño del logo */
-            display: block; /* Elimina espacio extra debajo de la imagen */
+            height: 40px;
+            display: block;
         }
 
-        /* Estilo general para todos los enlaces y botones de la barra de navegación */
-        .header-nav a, .header-nav form button, .auth-btn {
-            text-decoration: none;
-            font-weight: 600;
-            border-radius: 999px;
-            padding: 0.75rem 1.5rem;
-            cursor: pointer;
-            transition: all 0.3s ease-in-out;
-            font-size: 1rem;
-            border: 2px solid transparent;
-            background-color: transparent;
-        }
-
-        /* Estilo para el nombre de la página */
         .brand-name {
             font-size: 1.8rem;
             font-weight: 800;
@@ -93,52 +87,91 @@
             color: var(--nav-brand-hover);
         }
 
-        /* Estilo para el botón de Carrito */
-        .header-nav a.cart-btn {
-            background-color: var(--secondary-color);
-            border: 2px solid var(--secondary-color);
-            color: var(--nav-button-text);
-        }
-
-        .header-nav a.cart-btn:hover {
-            background-color: var(--nav-brand-color);
-            border-color: var(--nav-brand-color);
-            color: var(--nav-button-hover-text);
-        }
-
-        /* Estilo general para botones de autenticación */
-        .auth-btn {
-            color: var(--nav-brand-color);
+        /* Estilo general para enlaces y botones de la navegación */
+        .header-nav a, .header-nav form button, .auth-btn {
+            text-decoration: none;
+            font-weight: 600;
+            border-radius: 999px;
+            padding: 0.75rem 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease-in-out;
+            font-size: 1rem;
             border: 2px solid transparent;
+            background-color: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Botones de Autenticación */
+        .auth-btn {
+            color: var(--nav-text-color); /* Texto claro para enlaces */
+            padding: 0.5rem 1rem; /* Más sutil */
         }
 
         .auth-btn:hover {
-            background-color: transparent;
-            color: var(--nav-brand-hover);
-            border-color: transparent;
-        }
-
-        /* Estilo para el botón de registro, ahora similar al de iniciar sesión */
-        .register-btn {
-            color: var(--nav-brand-color); /* Color principal del acento */
-            border: 2px solid transparent;
-        }
-
-        .register-btn:hover {
-            background-color: transparent;
-            color: var(--nav-brand-hover); /* Color de acento al pasar el cursor */
-            border-color: transparent;
+            background-color: rgba(76, 175, 80, 0.1); /* Ligero brillo verde */
+            color: var(--nav-brand-color); /* Texto verde */
         }
 
         .logout-btn {
-            color: var(--nav-brand-color);
+            color: var(--nav-text-color);
         }
 
         .logout-btn:hover {
-            background-color: transparent;
             color: var(--nav-brand-hover);
-            border-color: transparent;
+            background-color: rgba(255, 193, 7, 0.1);
         }
+
+        /* Mensaje de Bienvenida */
+        .welcome-message {
+            font-weight: 600;
+            color: var(--nav-text-color);
+            margin: 0;
+            padding: 0.5rem 1rem;
+            border-right: 1px solid rgba(255,255,255,0.2);
+            margin-right: 1rem;
+        }
+
+
+        /* ---------------------------------------------------------------------- */
+        /* BOTÓN DEL CARRITO MEJORADO (ÍCONO) */
+        /* ---------------------------------------------------------------------- */
+        .cart-btn {
+            /* Fondo Amarillo (Color de acento) */
+            background-color: var(--secondary-color) !important;
+            border: 2px solid var(--secondary-color) !important;
+            color: var(--nav-button-text) !important;
+            font-weight: 700 !important;
+            padding: 0.6rem 1.25rem !important; /* Ajuste para el icono */
+            box-shadow: 0 2px 8px rgba(240, 193, 75, 0.5); /* Sombra para destacarlo */
+            gap: 0.5rem;
+        }
+
+        .cart-btn:hover {
+            /* Cambio de color al pasar el cursor */
+            background-color: var(--nav-brand-hover) !important;
+            border-color: var(--nav-brand-hover) !important;
+            color: var(--nav-background) !important;
+            box-shadow: 0 4px 12px rgba(255, 193, 7, 0.6);
+        }
+
+        .cart-icon {
+            font-size: 1.2rem;
+        }
+
+        .cart-count {
+            display: inline-block;
+            min-width: 20px;
+            text-align: center;
+            font-size: 0.9rem;
+            padding: 1px 5px;
+            border-radius: 999px;
+            background-color: var(--nav-background);
+            color: var(--secondary-color);
+        }
+        /* ---------------------------------------------------------------------- */
+
 
         /* Estilos principales de contenido */
         main {
@@ -146,22 +179,14 @@
             margin: 0 auto;
             padding: 0 1rem;
         }
-
-        h1 {
-            text-align: center;
-            font-size: 2.5rem;
-            margin-top: 0;
-            color: var(--text-color);
-        }
     </style>
 </head>
 <body>
     <header class="header-nav">
         <div style="display: flex; align-items: center;">
-            {# Cambiado 'product_list' por 'store:product_list' #}
             <a href="{% url 'store:product_list' %}">
                 <div class="logo-wrapper">
-                    <img src="{% static 'store/images/logo.png' %}" alt="Mi Tienda Online Logo" class="logo">
+                    <img src="{% static 'store/images/logo.png' %}" alt="NexusMarket Logo" class="logo">
                 </div>
             </a>
             <a href="{% url 'store:product_list' %}" class="brand-name">
@@ -169,24 +194,32 @@
             </a>
         </div>
 
-        <div style="display: flex; gap: 1rem; align-items: center;">
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
             {% if user.is_authenticated %}
-                <span style="font-weight: 600; color: var(--nav-text-color); margin: 0;">¡Bienvenido, {{ user.first_name|default:user.username }}!</span>
-                {# URL 'orders:dashboard' es correcta si tienes un namespace llamado 'orders' #}
-                <a href="{% url 'orders:dashboard' %}" class="auth-btn">Mi Cuenta</a>
-                {# URL 'orders:cart' es correcta si tienes un namespace llamado 'orders' #}
-                <a href="{% url 'orders:cart' %}" class="cart-btn">
-                    🛒 Carrito (<span id="cart-count">{{ cart_count }}</span>)
+                <span class="welcome-message">¡Bienvenido, {{ user.first_name|default:user.username }}!</span>
+                <a href="{% url 'orders:dashboard' %}" class="auth-btn">
+                    <i class="fas fa-user-circle"></i> Mi Cuenta
                 </a>
+
+                {# BOTÓN DEL CARRITO CON ÍCONO Y CONTADOR #}
+                <a href="{% url 'orders:cart' %}" class="cart-btn">
+                    <i class="fas fa-shopping-bag cart-icon"></i>
+                    <span id="cart-count" class="cart-count">{{ cart_count }}</span>
+                </a>
+
                 <form method="post" action="{% url 'logout' %}">
                     {% csrf_token %}
                     <button type="submit" class="auth-btn logout-btn">
-                        Cerrar Sesión
+                        <i class="fas fa-sign-out-alt"></i> Cerrar Sesión
                     </button>
                 </form>
             {% else %}
-                <a href="{% url 'login' %}" class="auth-btn">Iniciar Sesión</a>
-                <a href="{% url 'register' %}" class="auth-btn register-btn">Registrarse</a>
+                <a href="{% url 'login' %}" class="auth-btn">
+                    <i class="fas fa-sign-in-alt"></i> Iniciar Sesión
+                </a>
+                <a href="{% url 'register' %}" class="auth-btn register-btn">
+                    <i class="fas fa-user-plus"></i> Registrarse
+                </a>
             {% endif %}
         </div>
     </header>

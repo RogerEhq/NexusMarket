@@ -49,8 +49,23 @@ def product_list_view(request, category_slug=None):
 def product_detail_view(request, pk):
     product = get_object_or_404(Product, pk=pk)
 
-    # 1. LÓGICA EXISTENTE DEL CARRITO
+    # --- INICIO: LÓGICA DE CONTROL DE STOCK (NUEVO) ---
+    available_stock = product.stock
+
+    # Prepara el formulario AddToCart con el producto ID
     form = AddToCartForm(initial={'product_id': product.id})
+
+    # Ajusta el stock máximo permitido en el formulario
+    if available_stock > 0:
+        # Si hay stock, se establece el máximo de compra al stock disponible
+        form.fields['quantity'].widget.attrs['max'] = available_stock
+    else:
+        # Si el stock es 0, el máximo es 0, lo que ayuda a deshabilitar el campo en HTML
+        form.fields['quantity'].widget.attrs['max'] = 0
+
+    # --- FIN: LÓGICA DE CONTROL DE STOCK ---
+
+    # 1. LÓGICA EXISTENTE DEL CARRITO
     cart = request.session.get('cart', {})
     total_items = sum(cart.values())
 
@@ -68,35 +83,39 @@ def product_detail_view(request, pk):
         except Review.DoesNotExist:
             pass
 
+        # === Manejo del POST de Reseña ===
         if request.method == 'POST' and 'review_submit' in request.POST:
-            # Procesar el formulario de reseña
             review_form = ReviewForm(request.POST, instance=user_review)
             if review_form.is_valid():
                 review = review_form.save(commit=False)
                 review.product = product
                 review.user = request.user
                 review.save()
-                messages.success(request, "Tu reseña ha sido guardada/actualizada.")
-                return redirect('store:product_detail', pk=product.pk)  # Redirige para evitar reenvío
+                messages.success(request, "Tu reseña ha sido guardada/actualizada. Se mostrará una vez aprobada.")
+                # Usa 'product.pk' para mantener la consistencia
+                return redirect('store:product_detail', pk=product.pk)
             else:
                 messages.error(request, "Error al enviar la reseña. Revisa los campos.")
         else:
             # Inicializar el formulario para GET
             review_form = ReviewForm(instance=user_review)
     else:
-        # Si el usuario no está autenticado, solo mostramos el formulario vacío
+        # Si el usuario no está autenticado
         review_form = ReviewForm()
 
     context = {
         'product': product,
-        'form': form,  # Formulario AddToCart (EXISTENTE)
-        'cart_count': total_items,  # Conteo del carrito (EXISTENTE)
+        'form': form,  # Formulario AddToCart (ACTUALIZADO con stock)
+        'cart_count': total_items,
 
-        # Nuevos datos para Comentarios/Reseñas
+        # Datos para Comentarios/Reseñas
         'reviews': reviews,
         'review_form': review_form,
         'user_review': user_review,
         'average_rating': average_rating,
+
+        # Añadir stock disponible al contexto si se necesita como variable separada (Opcional)
+        'available_stock': available_stock,
     }
     return render(request, 'store/product_detail.html', context)
 

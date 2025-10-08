@@ -5,10 +5,19 @@
 
 {% block content %}
 <style>
+    /* ---------------------------------------------------------------------- */
+    /* Variables de Estilo Global (asegura que base.html las define) */
+    /* ---------------------------------------------------------------------- */
+    /* Nota: Se asume que las variables como --nav-background, --nav-brand-color,
+       --secondary-color, etc., están definidas en base.html */
+
+    /* ---------------------------------------------------------------------- */
+    /* CONTENEDOR PRINCIPAL */
+    /* ---------------------------------------------------------------------- */
     .cart-container {
         max-width: 800px;
         margin: 2rem auto;
-        background-color: #fff;
+        background-color: var(--color-white, #fff);
         padding: 3rem;
         border-radius: 16px;
         box-shadow: 0 10px 30px rgba(0,0,0,0.08);
@@ -18,115 +27,193 @@
         font-size: 2.5rem;
         margin-bottom: 2rem;
         text-align: center;
-        color: var(--primary-color);
+        color: var(--nav-background, #1e1e1e); /* Título oscuro */
         font-weight: 800;
         text-transform: uppercase;
+        letter-spacing: 1px;
     }
 
+    /* ---------------------------------------------------------------------- */
+    /* LISTA DE ARTÍCULOS EN EL CARRITO */
+    /* ---------------------------------------------------------------------- */
     .cart-list {
         list-style: none;
         padding: 0;
         margin-bottom: 2rem;
+        border: 1px solid var(--gray-medium, #ddd);
+        border-radius: 8px;
+        overflow: hidden;
     }
 
     .cart-item {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 1.5rem;
-        border-bottom: 1px solid #e0e0e0;
-        font-size: 1.2rem;
+        padding: 1.25rem 1.5rem;
+        border-bottom: 1px solid var(--gray-medium, #ddd);
+        font-size: 1.1rem;
         font-weight: 600;
-        color: #333;
+        color: var(--text-color, #111);
         transition: background-color 0.3s ease;
     }
 
+    .cart-item span:first-child {
+        font-weight: 500;
+    }
+
     .cart-item:hover {
-        background-color: #f9f9f9;
+        background-color: var(--gray-light, #f8f9fa);
     }
 
     .cart-item:last-child {
         border-bottom: none;
     }
 
+    /* ---------------------------------------------------------------------- */
+    /* RESUMEN Y TOTAL */
+    /* ---------------------------------------------------------------------- */
     .cart-summary {
         text-align: right;
         font-size: 1.4rem;
         font-weight: 600;
         margin-top: 2rem;
         padding-top: 1.5rem;
-        border-top: 1px solid #ccc;
+        border-top: 2px solid var(--nav-brand-color, #4CAF50); /* Línea divisoria de color primario */
     }
 
     .summary-line {
         display: flex;
         justify-content: space-between;
-        margin-bottom: 0.5rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .summary-line span:first-child {
+        color: var(--nav-background, #1e1e1e);
+        font-weight: 500;
+    }
+
+    .summary-line .text-danger {
+        color: #DC3545; /* Rojo clásico para el descuento */
+        font-weight: 700;
     }
 
     .summary-total {
-        font-size: 2rem;
+        font-size: 2.2rem;
         font-weight: 700;
-        margin-top: 1rem;
-        color: var(--primary-color);
+        margin-top: 1.5rem;
+        color: var(--nav-brand-color, #4CAF50); /* Total en color de la marca */
+        border-top: 1px dashed var(--gray-medium, #ddd);
+        padding-top: 1rem;
+    }
+    .summary-total span:first-child {
+        font-weight: 600;
+        color: var(--nav-background, #1e1e1e);
     }
 
+    /* ---------------------------------------------------------------------- */
+    /* CUPÓN */
+    /* ---------------------------------------------------------------------- */
     .coupon-section {
-        margin-top: 2rem;
-        padding: 1.5rem;
-        border-radius: 10px;
-        background-color: #e9ecef;
+        margin-top: 3rem;
+        padding: 2rem;
+        border-radius: 12px;
+        background-color: var(--gray-light, #f8f9fa);
+    }
+
+    .coupon-section h3 {
+        margin-top: 0;
+        margin-bottom: 1.5rem;
+        color: var(--nav-background, #1e1e1e);
+        font-weight: 600;
     }
 
     .input-group {
         display: flex;
-        gap: 10px;
+        gap: 15px;
     }
 
-    .input-group input {
+    .form-control {
         flex: 1;
-        padding: 0.75rem;
+        padding: 0.75rem 1rem;
         border-radius: 8px;
-        border: 1px solid #ddd;
+        border: 2px solid var(--gray-medium, #ddd);
+        font-size: 1rem;
+        outline: none;
+        transition: border-color 0.3s ease;
     }
 
-    .input-group button {
-        padding: 0.75rem 1.5rem;
+    .form-control:focus {
+        border-color: var(--nav-brand-color, #4CAF50);
+        box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.2);
+    }
+
+    .coupon-submit-btn {
+        padding: 0.75rem 2rem;
         border: none;
         border-radius: 8px;
-        background-color: var(--primary-color);
+        background-color: var(--nav-brand-color, #4CAF50);
         color: white;
         cursor: pointer;
+        font-weight: 600;
+        transition: background-color 0.3s ease;
     }
 
+    .coupon-submit-btn:hover {
+        background-color: #388E3C; /* Tono más oscuro de verde */
+    }
+
+    .coupon-success-message {
+        color: var(--nav-brand-color, #4CAF50);
+        font-weight: 600;
+        margin-top: 1rem;
+    }
+
+    /* ---------------------------------------------------------------------- */
+    /* BOTÓN DE CHECKOUT */
+    /* ---------------------------------------------------------------------- */
     .checkout-btn {
         display: block;
         width: 100%;
-        background-color: var(--secondary-color);
-        border: 2px solid var(--secondary-color);
-        color: var(--text-color);
+        background-color: var(--secondary-color, #f0c14b); /* Amarillo llamativo */
+        border: 2px solid var(--secondary-color, #f0c14b);
+        color: var(--nav-button-text, #1e1e1e);
         font-weight: 700;
         text-decoration: none;
         text-align: center;
-        padding: 1rem;
+        padding: 1.25rem;
         border-radius: 999px;
-        font-size: 1.2rem;
+        font-size: 1.4rem; /* Más grande para el llamado a la acción */
         transition: all 0.3s ease-in-out;
-        margin-top: 2.5rem;
+        margin-top: 3rem;
     }
 
     .checkout-btn:hover {
-        background-color: var(--primary-color);
-        border-color: var(--primary-color);
-        color: #fff;
-        transform: translateY(-2px);
+        background-color: var(--nav-brand-hover, #FFC107);
+        border-color: var(--nav-brand-hover, #FFC107);
+        color: var(--nav-background, #1e1e1e);
+        transform: translateY(-3px);
+        box-shadow: 0 8px 20px rgba(255, 193, 7, 0.4);
     }
 
+    /* ---------------------------------------------------------------------- */
+    /* CARRITO VACÍO */
+    /* ---------------------------------------------------------------------- */
     .empty-cart {
         text-align: center;
         font-size: 1.4rem;
         color: #777;
         font-style: italic;
+        padding: 3rem;
+    }
+
+    .empty-cart a {
+        color: var(--nav-brand-color, #4CAF50);
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .empty-cart a:hover {
+        text-decoration: underline;
     }
 </style>
 
@@ -137,8 +224,8 @@
         <ul class="cart-list">
             {% for item in cart_items %}
                 <li class="cart-item">
-                    <span>{{ item.product.name }} — Cantidad: {{ item.quantity }}</span>
-                    <span>${{ item.subtotal|floatformat:2 }}</span>
+                    <span>{{ item.product.name }} — Cantidad: **{{ item.quantity }}**</span>
+                    <span>**${{ item.subtotal|floatformat:2 }}**</span>
                 </li>
             {% endfor %}
         </ul>
@@ -151,7 +238,7 @@
 
             {% if discount > 0 %}
                 <div class="summary-line">
-                    <span>Descuento por cupón:</span>
+                    <span>Descuento por cupón aplicado:</span>
                     <span class="text-danger">-${{ discount|floatformat:2 }}</span>
                 </div>
             {% endif %}
@@ -168,17 +255,31 @@
                 {% csrf_token %}
                 <div class="input-group">
                     <input type="text" name="coupon_code" placeholder="Ingresa tu código de cupón" class="form-control" value="{{ coupon.code|default_if_none:'' }}">
-                    <button type="submit" class="btn btn-primary">Aplicar Cupón</button>
+                    <button type="submit" class="coupon-submit-btn">Aplicar Cupón</button>
                 </div>
                 {% if coupon %}
-                    <p class="text-success mt-2">Cupón '{{ coupon.name }}' aplicado. ¡Ahorraste ${{ discount|floatformat:2 }}!</p>
+                    <p class="coupon-success-message">
+                        <i class="fas fa-check-circle"></i> Cupón '{{ coupon.name }}' aplicado. **¡Ahorraste ${{ discount|floatformat:2 }}!**
+                    </p>
+                {% endif %}
+                {% if messages %}
+                    {% for message in messages %}
+                        <p class="text-danger mt-2" style="color: #DC3545; margin-top: 10px; font-size: 0.95rem;">{{ message }}</p>
+                    {% endfor %}
                 {% endif %}
             </form>
         </div>
 
-        <a href="{% url 'orders:checkout' %}" class="checkout-btn">Proceder al Pago</a>
+        <a href="{% url 'orders:checkout' %}" class="checkout-btn">
+            <i class="fas fa-credit-card"></i> Proceder al Pago
+        </a>
     {% else %}
-        <p class="empty-cart">Tu carrito está vacío.</p>
+        <p class="empty-cart">
+            <i class="fas fa-shopping-basket" style="margin-right: 10px; font-size: 1.8rem;"></i>
+            Tu carrito está vacío. ¡Es hora de llenarlo!
+            <br>
+            <a href="{% url 'store:product_list' %}" style="margin-top: 15px; display: inline-block;">Ver Catálogo</a>
+        </p>
     {% endif %}
 </div>
 {% endblock %}

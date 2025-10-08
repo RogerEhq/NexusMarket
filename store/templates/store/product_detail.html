@@ -1,140 +1,210 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load widget_tweaks %}
 
 {% block title %}{{ product.name }}{% endblock %}
 
 {% block content %}
 <style>
-    /* ---------------------------------------------------------------------- */
-    /* ESTILOS EXISTENTES (NO MODIFICADOS) */
-    /* ---------------------------------------------------------------------- */
+    :root {
+        --color-primary: #007BFF;
+        --color-secondary: #6C757D;
+        --color-success: #28A745;
+        --color-danger: #DC3545;
+        --color-warning: #FFC107;
+        --color-background: #F8F9FA;
+        --color-white: #FFFFFF;
+        --color-dark: #212529;
+        --color-border: #DEE2E6;
+    }
+
+    body { background-color: var(--color-background); }
+
     .product-detail-container {
-        max-width: 900px;
-        margin: 2rem auto;
-        background-color: #fff;
-        padding: 3rem;
-        border-radius: 16px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+        max-width: 1100px;
+        margin: 3rem auto;
+        background-color: var(--color-white);
+        padding: 2.5rem;
+        border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.05);
         display: flex;
         align-items: flex-start;
-        gap: 2rem;
+        gap: 3rem;
     }
-    .product-image-section { flex: 1; display: flex; flex-direction: column; align-items: center; }
-    .main-image { max-width: 100%; height: auto; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 1.5rem; }
-    .image-gallery { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
-    .image-gallery img { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; border: 2px solid transparent; cursor: pointer; transition: border-color 0.3s ease; }
-    .image-gallery img:hover, .image-gallery img.active { border-color: var(--primary-color); }
-    .product-info-section { flex: 1.5; display: flex; flex-direction: column; }
-    .product-info-section h1 { font-size: 2.8rem; margin-top: 0; margin-bottom: 0.5rem; color: var(--text-color); font-weight: 800; }
-    .price-container { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
-    .original-price { font-size: 1.8rem; color: #999; text-decoration: line-through; margin: 0; }
-    .discounted-price { font-size: 2.5rem; font-weight: 700; color: red; margin: 0; }
-    .normal-price { font-size: 2.5rem; font-weight: 700; color: var(--primary-color); margin: 0; }
-    .product-info-section .stock { font-size: 1.1rem; color: #555; margin-bottom: 2rem; font-weight: 600; }
-    .product-info-section .product-description { font-size: 1rem; line-height: 1.6; color: #666; margin-bottom: 2rem; text-align: justify; }
-    .add-to-cart-btn { background-color: var(--secondary-color); border: 2px solid var(--secondary-color); color: var(--text-color); font-weight: 700; border-radius: 999px; padding: 0.75rem 2.5rem; cursor: pointer; transition: all 0.3s ease-in-out; font-size: 1.1rem; text-decoration: none; text-align: center; }
-    .add-to-cart-btn:hover { background-color: var(--primary-color); border-color: var(--primary-color); color: #fff; }
 
-    /* ---------------------------------------------------------------------- */
-    /* ESTILOS DE COMENTARIOS MEJORADOS Y SCROLL */
-    /* ---------------------------------------------------------------------- */
-    .reviews-container {
-        max-width: 900px;
-        margin: 2rem auto;
-        background-color: #fff;
-        padding: 2rem 3rem;
-        border-radius: 16px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.08);
-    }
-    .review-form-section h3 {
-        color: var(--primary-color);
-        margin-bottom: 1.5rem;
-        border-bottom: 2px solid #eee;
-        padding-bottom: 0.5rem;
-    }
-    .rating-container {
-        margin-bottom: 1.5rem;
-    }
-    .rating-stars {
-        font-size: 2rem;
-        color: #ffc107; /* Color dorado para las estrellas */
+    .product-image-section { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px;}
+    .main-image { max-width: 100%; height: auto; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); margin-bottom: 1rem; }
+    .image-gallery { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; }
+    .image-gallery img {
+        width: 70px; height: 70px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 2px solid var(--color-border);
         cursor: pointer;
+        transition: border-color 0.3s ease, transform 0.2s;
+        opacity: 0.7;
     }
-    .rating-stars span {
-        transition: color 0.2s;
+    .image-gallery img:hover, .image-gallery img.active {
+        border-color: var(--color-primary);
+        opacity: 1;
+        transform: scale(1.05);
     }
-    /* Estilos para la lista de comentarios (sección con scroll) */
-    .review-list {
-        max-height: 500px; /* Altura máxima (ajusta a tu gusto) */
-        overflow-y: auto; /* Activa el scroll vertical si el contenido excede la altura */
-        padding-right: 15px; /* Espacio para que el scroll no choque con el texto */
-    }
-    /* Estilos del ítem de comentario */
-    .review-list-item {
-        border: 1px solid #f0f0f0;
-        background-color: #f9f9f9;
-        border-radius: 8px;
-        padding: 1.5rem;
-        margin-bottom: 1rem;
-        transition: box-shadow 0.3s ease;
-    }
-    .review-list-item:hover {
-        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
-    }
-    .review-header {
+
+    .product-info-section {
+        flex: 1.5;
         display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 0.5rem;
-        padding-bottom: 0.5rem;
-        border-bottom: 1px dashed #ddd;
+        flex-direction: column;
+        color: var(--color-dark);
     }
-    .review-header strong {
-        color: var(--text-color);
+    .product-info-section h1 {
+        font-size: 2.5rem;
+        margin-top: 0;
+        margin-bottom: 0.25rem;
         font-weight: 700;
+        color: var(--color-dark);
+    }
+
+    .avg-rating {
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: var(--color-warning);
+        margin-bottom: 1.5rem;
+    }
+    .avg-rating span {
+        font-size: 1.5rem;
+    }
+
+    .price-container { display: flex; align-items: baseline; gap: 1rem; margin-bottom: 1.5rem; }
+    .original-price {
+        font-size: 1.4rem;
+        color: var(--color-secondary);
+        text-decoration: line-through;
+        margin: 0;
+    }
+    .discounted-price, .normal-price {
+        font-size: 2.2rem;
+        font-weight: 700;
+        color: var(--color-dark);
+        margin: 0;
+    }
+    .discounted-price { color: var(--color-danger); }
+
+    .product-description {
+        font-size: 1rem;
+        line-height: 1.6;
+        color: var(--color-secondary);
+        margin-bottom: 2rem;
+        text-align: justify;
+        padding-bottom: 1.5rem;
+        border-bottom: 1px solid var(--color-border);
+    }
+    .stock-info-container {
+        margin-bottom: 2rem;
+    }
+    .stock-available {
+        color: var(--color-success) !important;
+        font-weight: 600;
         font-size: 1.1rem;
     }
-    .review-header small {
-        color: #777;
-        font-size: 0.9rem;
-    }
-    .avg-rating {
-        font-size: 1.5rem;
+    .stock-critical {
+        color: var(--color-danger) !important;
         font-weight: 700;
-        color: var(--primary-color);
-        margin-bottom: 1rem;
+        font-size: 1.2rem;
     }
-    .review-submit-btn {
-        background-color: var(--secondary-color);
-        color: #fff;
+
+    .add-to-cart-btn {
+        background-color: var(--color-primary);
         border: none;
-        padding: 0.6rem 2rem;
-        border-radius: 8px;
+        color: var(--color-white);
+        font-weight: 600;
+        border-radius: 6px;
+        padding: 0.75rem 2rem;
         cursor: pointer;
-        transition: background-color 0.3s;
+        transition: background-color 0.3s ease;
+        font-size: 1rem;
+        text-decoration: none;
+    }
+    .add-to-cart-btn:hover {
+        background-color: #0056b3;
+    }
+    .add-to-cart-btn[disabled] {
+        background-color: var(--color-secondary) !important;
+        cursor: not-allowed;
+    }
+    .form-control {
+        border: 1px solid var(--color-border);
+        border-radius: 4px;
+        padding: 0.5rem;
+    }
+
+    .reviews-container {
+        max-width: 1100px;
+        margin: 2rem auto 4rem;
+        background-color: var(--color-white);
+        padding: 2rem;
+        border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+    }
+    .review-form-section h3, .review-list-section h2 {
+        color: var(--color-dark);
+        margin-bottom: 1.5rem;
+        border-bottom: 2px solid var(--color-border);
+        padding-bottom: 0.5rem;
         font-weight: 600;
     }
+    .rating-stars {
+        font-size: 2.2rem;
+        color: var(--color-warning);
+    }
+
+    .review-submit-btn {
+        background-color: var(--color-primary);
+        color: var(--color-white);
+        border: none;
+        padding: 0.75rem 2.5rem;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: background-color 0.3s, transform 0.2s;
+        font-weight: 600;
+        font-size: 1.05rem;
+        box-shadow: 0 4px 6px rgba(0, 123, 255, 0.2);
+    }
     .review-submit-btn:hover {
-        background-color: #008080; /* Un tono más oscuro */
+        background-color: #0056b3;
+        transform: translateY(-1px);
+        box-shadow: 0 6px 10px rgba(0, 123, 255, 0.3);
+    }
+
+    .review-list {
+        max-height: 450px;
+        overflow-y: auto;
+        padding-right: 15px;
+    }
+    .review-list-item {
+        border: 1px solid #f0f0f0;
+        background-color: var(--color-background);
+        border-left: 5px solid var(--color-primary);
+        border-radius: 6px;
+        padding: 1.2rem;
+        margin-bottom: 1rem;
+    }
+    .review-header strong {
+        color: var(--color-dark);
+        font-weight: 700;
+        font-size: 1.05rem;
+    }
+    .review-header small {
+        color: var(--color-secondary);
+        font-size: 0.85rem;
     }
     .rating-display span {
-        font-size: 1.2rem; /* Estrellas más pequeñas en la lista */
+        font-size: 1.1rem;
+        color: var(--color-warning);
     }
     .review-list-item p {
-        margin-top: 1rem;
-        color: #555;
-    }
-    /* Estilo del scrollbar para mejor apariencia (Opcional, funciona en Webkit/Chrome/Firefox) */
-    .review-list::-webkit-scrollbar {
-        width: 8px;
-    }
-    .review-list::-webkit-scrollbar-thumb {
-        background-color: var(--primary-color);
-        border-radius: 10px;
-    }
-    .review-list::-webkit-scrollbar-track {
-        background: #f1f1f1;
-        border-radius: 10px;
+        margin-top: 0.8rem;
+        color: var(--color-dark);
+        line-height: 1.5;
     }
 </style>
 
@@ -145,7 +215,6 @@
         const mainImage = document.getElementById('main-product-image');
         const thumbnails = document.querySelectorAll('.image-gallery img');
 
-        // Lógica de Galería
         if (thumbnails.length > 0) {
             thumbnails[0].classList.add('active');
         }
@@ -158,20 +227,15 @@
             });
         });
 
-        // Lógica para HTMX y CSRF
         document.body.addEventListener('htmx:configRequest', function (event) {
             event.detail.headers['X-CSRFToken'] = document.querySelector('meta[name="csrf-token"]').content;
         });
 
-        // ----------------------------------------------------------------------
-        // Lógica de Estrellas para Rating
-        // ----------------------------------------------------------------------
         const ratingInput = document.getElementById('id_rating');
         const ratingContainer = document.getElementById('rating-stars-container');
 
         if (ratingContainer && ratingInput) {
-            // Inicializar estrellas según el valor actual (si hay reseña previa)
-            const initialRating = ratingInput.value ? parseInt(ratingInput.value) : 5;
+            const initialRating = ratingInput.value ? parseInt(ratingInput.value) : 0;
             updateStarDisplay(initialRating);
 
             ratingContainer.addEventListener('mouseover', function(e) {
@@ -188,8 +252,8 @@
             ratingContainer.addEventListener('click', function(e) {
                 if (e.target.tagName === 'SPAN') {
                     const ratingValue = parseInt(e.target.getAttribute('data-rating'));
-                    ratingInput.value = ratingValue; // Establece el valor en el campo oculto
-                    updateStarDisplay(ratingValue); // Fija la visualización
+                    ratingInput.value = ratingValue;
+                    updateStarDisplay(ratingValue);
                 }
             });
 
@@ -219,12 +283,10 @@
                     <img src="{{ image.image.url }}" alt="Vista del producto {{ forloop.counter }}">
                 {% endfor %}
             </div>
+        {% elif product.image %}
+            <img id="main-product-image" src="{{ product.image.url }}" alt="{{ product.name }}" class="main-image">
         {% else %}
-            {% if product.image %}
-                <img id="main-product-image" src="{{ product.image.url }}" alt="{{ product.name }}" class="main-image">
-            {% else %}
-                <img src="{% static 'images/placeholder.png' %}" alt="Sin imagen disponible" class="main-image">
-            {% endif %}
+            <img src="{% static 'images/placeholder.png' %}" alt="Sin imagen disponible" class="main-image">
         {% endif %}
     </div>
 
@@ -234,7 +296,7 @@
         {% if average_rating %}
             <div class="avg-rating">
                 {% for i in "12345"|make_list %}
-                    <span style="color: {% if forloop.counter <= average_rating|floatformat:0 %}#ffc107{% else %}#ccc{% endif %};">★</span>
+                    <span style="color: {% if forloop.counter <= average_rating|floatformat:0 %}var(--color-warning){% else %}#ccc{% endif %};">★</span>
                 {% endfor %}
                 ({{ average_rating|floatformat:1 }} / 5)
             </div>
@@ -249,17 +311,38 @@
             {% endif %}
         </div>
 
-        <p class="stock">Stock disponible: {{ product.stock }} unidades</p>
         <p class="product-description">{{ product.description }}</p>
 
-        <form hx-post="{% url 'store:add_to_cart' %}"
-              hx-target="#cart-count"
-              hx-swap="outerHTML">
-            {% csrf_token %}
-            <input type="hidden" name="product_id" value="{{ product.id }}">
-            <input type="hidden" name="quantity" value="1">
-            <button type="submit" class="add-to-cart-btn">Añadir al Carrito</button>
-        </form>
+        <div class="stock-info-container">
+
+            {% if product.stock > 0 %}
+                <p class="stock stock-available">
+                    <i class="fa fa-check-circle" aria-hidden="true"></i> En Stock: **{{ product.stock }}** unidades
+                </p>
+
+                <form hx-post="{% url 'store:add_to_cart' %}"
+                      hx-target="#cart-count"
+                      hx-swap="outerHTML"
+                      style="display: flex; align-items: center; gap: 1rem;">
+                    {% csrf_token %}
+
+                    {% render_field form.quantity class="form-control" style="width: 80px; text-align: center; height: 40px;" %}
+
+                    {{ form.product_id }}
+
+                    <button type="submit" class="add-to-cart-btn">
+                        <i class="fa fa-shopping-cart" aria-hidden="true"></i> Añadir al Carrito
+                    </button>
+                </form>
+            {% else %}
+                <p class="stock stock-critical">
+                    <i class="fa fa-times-circle" aria-hidden="true"></i> **¡PRODUCTO AGOTADO!**
+                </p>
+                <button type="button" class="add-to-cart-btn" disabled>
+                    Sin Unidades Disponibles
+                </button>
+            {% endif %}
+        </div>
     </div>
 </div>
 
@@ -281,21 +364,22 @@
                     {{ review_form.rating }}
                 </div>
 
-                {{ review_form.comment }}
+                {% render_field review_form.comment class="form-control" placeholder="Escribe tu comentario aquí..." rows="4" style="width: 100%; margin-top: 5px;" %}
+
                 {% if review_form.comment.errors %}
-                    <p style="color: red;">{{ review_form.comment.errors }}</p>
+                    <p style="color: var(--color-danger); margin-top: 5px;">{{ review_form.comment.errors }}</p>
                 {% endif %}
 
-                <button type="submit" name="review_submit" class="review-submit-btn">
+                <button type="submit" name="review_submit" class="review-submit-btn" style="margin-top: 15px;">
                     {% if user_review %}Actualizar Reseña{% else %}Enviar Reseña{% endif %}
                 </button>
             </form>
         {% else %}
-            <p>Debes <a href="{% url 'login' %}">iniciar sesión</a> para dejar una reseña sobre este producto.</p>
+            <p>Debes <a href="{% url 'login' %}" style="color: var(--color-primary); text-decoration: none; font-weight: 600;">iniciar sesión</a> para dejar una reseña sobre este producto.</p>
         {% endif %}
     </div>
 
-    <hr style="margin: 2rem 0;">
+    <hr style="margin: 2rem 0; border-color: var(--color-border);">
 
     <div class="review-list-section">
         <h2>Comentarios de Clientes ({{ reviews.count }})</h2>
@@ -311,7 +395,7 @@
 
                         <div class="rating-display">
                             {% for i in "12345"|make_list %}
-                                <span style="color: {% if forloop.counter <= review.rating %}#ffc107{% else %}#ccc{% endif %};">★</span>
+                                <span style="color: {% if forloop.counter <= review.rating %}var(--color-warning){% else %}#ccc{% endif %};">★</span>
                             {% endfor %}
                         </div>
 
@@ -320,7 +404,7 @@
                 {% endfor %}
             </div>
         {% else %}
-            <p>Aún no hay comentarios para este producto. ¡Sé el primero en valorarlo!</p>
+            <p style="color: var(--color-secondary);">Aún no hay comentarios para este producto. ¡Sé el primero en valorarlo!</p>
         {% endif %}
     </div>
 </div>

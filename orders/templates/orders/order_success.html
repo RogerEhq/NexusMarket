@@ -4,50 +4,89 @@
 
 {% block content %}
     <style>
+        /* ---------------------------------------------------------------------- */
+        /* Estilos específicos para la página de Cancelación */
+        /* ---------------------------------------------------------------------- */
+
         .cancel-container {
-            max-width: 600px;
-            margin: 0 auto;
-            padding: 3rem;
-            background-color: #fff;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            max-width: 650px; /* Tamaño ligeramente ajustado */
+            margin: 5rem auto; /* Más margen superior/inferior */
+            padding: 4rem;
+            background-color: var(--color-white, #fff);
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
             text-align: center;
+            border: 1px solid var(--gray-medium, #ddd);
+        }
+
+        .cancel-icon {
+            font-size: 5rem;
+            color: #DC3545; /* Rojo de peligro/cancelación */
+            margin-bottom: 1.5rem;
+            animation: bounce 0.6s ease-out;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
         }
 
         .cancel-container h1 {
-            font-size: 2.5rem;
-            color: #dc3545; /* Rojo para el error */
+            font-size: 2.8rem;
+            color: var(--nav-background, #1e1e1e); /* Título oscuro */
             margin-bottom: 1rem;
+            font-weight: 800;
         }
 
-        .cancel-container p {
-            font-size: 1.2rem;
-            color: #555;
+        .cancel-container .subtitle {
+            font-size: 1.4rem;
+            color: #DC3545; /* Énfasis en el rojo */
+            font-weight: 700;
             margin-bottom: 2rem;
         }
 
-        .cancel-container a {
+        .cancel-container p {
+            font-size: 1.1rem;
+            color: #777;
+            margin-bottom: 3rem;
+            line-height: 1.6;
+        }
+
+        /* Botón de Acción */
+        .cart-button {
             display: inline-block;
-            background-color: var(--primary-color);
-            border: 2px solid var(--primary-color);
+            background-color: var(--nav-brand-color, #4CAF50); /* Verde principal */
+            border: 2px solid var(--nav-brand-color, #4CAF50);
             color: #fff;
             font-weight: 700;
             border-radius: 999px;
-            padding: 0.75rem 2rem;
+            padding: 1rem 3rem;
             text-decoration: none;
-            transition: all 0.2s ease-in-out;
+            transition: all 0.3s ease-in-out;
+            font-size: 1.1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
 
-        .cancel-container a:hover {
-            background-color: var(--secondary-color);
-            border-color: var(--secondary-color);
-            color: var(--text-color);
+        .cart-button:hover {
+            background-color: var(--secondary-color, #f0c14b);
+            border-color: var(--secondary-color, #f0c14b);
+            color: var(--nav-background, #1e1e1e);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(240, 193, 75, 0.4);
         }
     </style>
 
     <div class="cancel-container">
-        <h1>¡Pago Cancelado!</h1>
-        <p>Tu pedido no ha sido procesado. Puedes volver a tu carrito e intentarlo de nuevo.</p>
-        <a href="{% url 'orders:cart' %}">Volver al carrito</a>
+        <i class="fas fa-times-circle cancel-icon"></i>
+
+        <h1>¡Lo Sentimos!</h1>
+        <p class="subtitle">Tu Pago ha sido **Cancelado**.</p>
+
+        <p>Tu pedido no ha sido procesado por nuestro sistema. Ningún cargo ha sido realizado a tu método de pago. Puedes volver a tu carrito de compras e intentar el proceso de pago nuevamente.</p>
+
+        <a href="{% url 'orders:cart' %}" class="cart-button">
+            <i class="fas fa-shopping-bag" style="margin-right: 10px;"></i> Volver al Carrito
+        </a>
     </div>
 {% endblock %}

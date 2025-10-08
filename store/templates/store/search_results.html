@@ -5,14 +5,16 @@
 
 {% block content %}
     <style>
-        /* Puedes reutilizar los estilos de product_list.html aquí o crear los tuyos */
+        /* ---------------------------------------------------------------------- */
+        /* Estilos de product_list.html adaptados para la coherencia */
+        /* ---------------------------------------------------------------------- */
+
         .page-title {
             text-align: center;
             font-size: 3rem;
-            color: var(--primary-color);
+            color: var(--nav-background); /* Título oscuro */
             margin-bottom: 2.5rem;
-            text-transform: uppercase;
-            letter-spacing: 2px;
+            text-transform: capitalize;
             font-weight: 800;
         }
 
@@ -23,21 +25,98 @@
             padding: 2rem 0;
         }
 
+        /* Estilo para cada tarjeta de producto */
         .product-card {
             background-color: #ffffff;
             border-radius: 16px;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
             overflow: hidden;
-            transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
             text-align: center;
+            position: relative;
+        }
+
+        .product-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+        }
+
+        .product-card a {
+            text-decoration: none;
+            color: var(--text-color);
+            display: block;
+            position: relative;
+            z-index: 2;
         }
 
         .product-card img {
             width: 100%;
             height: 280px;
             object-fit: cover;
-            border-bottom: 1px solid #f0f0f0;
+            border-bottom: 1px solid var(--gray-medium);
         }
+
+        .product-info {
+            padding: 1.5rem 1rem;
+        }
+
+        .product-info h3 {
+            font-size: 1.4rem;
+            margin: 0 0 0.5rem;
+            color: var(--nav-background);
+            font-weight: 700;
+            transition: color 0.3s ease;
+        }
+
+        .product-card:hover .product-info h3 {
+            color: var(--nav-brand-color);
+        }
+
+        /* Contenedor de Precios */
+        .price-container {
+            display: flex;
+            justify-content: center;
+            align-items: baseline;
+            gap: 1rem;
+            margin-top: 0.5rem;
+        }
+
+        /* Estilos de Precio (adaptados para manejar precios con/sin descuento) */
+        .normal-price {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--nav-brand-color);
+            margin: 0;
+        }
+        .original-price {
+            font-size: 1.1rem;
+            color: #999;
+            text-decoration: line-through;
+            margin: 0;
+        }
+        .discounted-price {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--danger-color, #DC3545);
+            margin: 0;
+        }
+
+        /* Estilo para cuando no hay resultados */
+        .no-results-message {
+            text-align: center;
+            padding: 4rem 2rem;
+            font-size: 1.4rem;
+            color: #777;
+            background-color: var(--gray-light);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            border: 1px solid var(--gray-medium);
+            margin-top: 3rem;
+        }
+        .no-results-message strong {
+            color: var(--nav-brand-color);
+        }
+
     </style>
 
     <h1 class="page-title">Resultados para "{{ query }}"</h1>
@@ -50,14 +129,30 @@
                         <img src="{{ product.image.url }}" alt="{{ product.name }}">
                         <div class="product-info">
                             <h3>{{ product.name }}</h3>
-                            <p>${{ product.price|floatformat:2 }}</p>
+
+                            <div class="price-container">
+                                {% if product.on_sale %}
+                                    <p class="original-price">${{ product.price|floatformat:2 }}</p>
+                                    <p class="discounted-price">${{ product.get_discounted_price|floatformat:2 }}</p>
+                                {% else %}
+                                    <p class="normal-price">${{ product.price|floatformat:2 }}</p>
+                                {% endif %}
+                            </div>
                         </div>
                     </a>
                 </div>
             {% endfor %}
         </div>
     {% else %}
-        <p>No se encontraron productos que coincidan con "{{ query }}".</p>
+        <div class="no-results-message">
+            <p>
+                <i class="fas fa-search-minus" style="margin-right: 10px; color: var(--nav-brand-hover);"></i>
+                No se encontraron productos que coincidan con la búsqueda: <strong>"{{ query }}"</strong>.
+            </p>
+            <p style="font-size: 1rem; margin-top: 2rem;">
+                Intenta con términos más generales o revisa la ortografía.
+            </p>
+        </div>
     {% endif %}
 
 {% endblock %}
