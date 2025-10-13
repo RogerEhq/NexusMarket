@@ -48,4 +48,4 @@ def admin_dashboard(request):
     }
 
     return render(request, 'admin/dashboard.html', context)
-#admin.site.index = admin_dashboard
+admin.site.index = admin_dashboard
