@@ -289,6 +289,7 @@ def order_success(request):
 
             is_paid_status = True
 
+        # 🔑 CORRECCIÓN: Cambiar stripe.error.InvalidRequestError a stripe.InvalidRequestError
         except stripe.InvalidRequestError as e:
             messages.error(request, f"Error de Stripe: {e}. Sesión no encontrada.")
             return redirect('orders:checkout')
@@ -340,7 +341,7 @@ def order_success(request):
                     quantity=int(quantity)
                 )
 
-        for key in ['cart', 'shipping_address_id', 'coupon_code', 'stripe_coupon_id', 'stripe_session_id']:
+        for key in ['cart', 'shipping_address_id', 'coupon_code', 'stripe_session_id', 'stripe_coupon_id']:
             request.session.pop(key, None)
 
         messages.success(request, f"¡Tu pedido #{order.id} ha sido procesado con éxito y el stock actualizado!")
@@ -353,7 +354,6 @@ def order_success(request):
     except Exception as e:
         messages.error(request, f"Ocurrió un error al finalizar tu pedido: {e}. Contacta a soporte.")
         return redirect('orders:checkout')
-
 
 def order_cancel(request):
     return render(request, 'orders/order_cancel.html')
@@ -394,7 +394,6 @@ def order_detail_view(request, order_id):
     }
     return render(request, 'accounts/order_detail.html', context)
 
-
 @login_required
 def process_payment(request):
     stripe.api_key = settings.STRIPE_SECRET_KEY
@@ -404,17 +403,16 @@ def process_payment(request):
         messages.error(request, "Tu carrito está vacío.")
         return redirect('orders:cart')
 
+    # 1. Validación de stock (Mantener)
     for product_id, quantity in cart_data.items():
         try:
             quantity = int(quantity)
             product = Product.objects.get(id=product_id)
-
             if product.stock < quantity:
                 messages.error(request,
                                f"Lo sentimos, no tenemos suficiente stock para '{product.name}'. "
                                f"Stock disponible: {product.stock} unidades.")
                 return redirect('orders:cart')
-
         except Product.DoesNotExist:
             messages.error(request, "Un producto en tu carrito ya no existe.")
             return redirect('orders:cart')
@@ -424,37 +422,59 @@ def process_payment(request):
 
     totals = calculate_cart_totals(request, cart_data)
     final_total = totals['total']
+    final_total_decimal = Decimal(str(final_total))
 
-    if final_total <= Decimal('0.00'):
+    # 2. Obtener y validar cupón de Django (Mantener)
+    coupon_code = request.session.get('coupon_code')
+    stripe_coupon_id = None
+    coupon_obj = None
+
+    if coupon_code:
+        try:
+            coupon_obj = Coupon.objects.get(code__iexact=coupon_code, active=True)
+            if not coupon_obj.is_valid():  # Usamos el nuevo método is_valid()
+                raise Coupon.DoesNotExist
+        except Coupon.DoesNotExist:
+            coupon_obj = None
+            messages.warning(request, f"El cupón '{coupon_code}' ya no es válido o ha expirado. Retirando.")
+            request.session.pop('coupon_code', None)
+            request.session.pop('stripe_coupon_id', None)
+
+    # 3. Calcular descuento (Mantener)
+    discount_amount = Decimal('0.00')
+    if coupon_obj and coupon_obj.is_valid():
+        try:
+            discount_percentage = Decimal(str(coupon_obj.discount))
+            discount_amount = (final_total_decimal * discount_percentage / Decimal('100')).quantize(Decimal('0.01'))
+        except Exception as e:
+            print(f"Error al calcular el descuento: {e}")
+
+    total_after_discount = final_total_decimal - discount_amount
+    if total_after_discount <= Decimal('0.00'):
         return redirect(reverse('orders:payment_successful'))
 
-    try:
-        stripe.Customer.list(limit=1)
-    except Exception as e:
-        print("❌ Error al conectar con Stripe:", e)
-        return HttpResponse(f"Error de conexión con Stripe: {e}", status=500)
-
+    # 4. Validación de la dirección de envío (Mantener)
     shipping_address_id = request.session.get('shipping_address_id')
     if not shipping_address_id:
         messages.error(request, "Por favor, selecciona una dirección de envío.")
         return redirect('orders:checkout')
-
     try:
-        shipping_address = ShippingAddress.objects.get(id=shipping_address_id, user=request.user)
+        ShippingAddress.objects.get(id=shipping_address_id, user=request.user)
     except ShippingAddress.DoesNotExist:
         messages.error(request, "La dirección de envío seleccionada no es válida.")
         return redirect('orders:checkout')
 
+    # 5. Creación de line_items (Mantener)
     line_items = []
-
     for product_id, quantity in cart_data.items():
         try:
             product = Product.objects.get(id=product_id)
         except Product.DoesNotExist:
             return redirect('orders:cart')
 
+        # Usar el precio con descuento de oferta (si existe) para el line item
         price_to_use = product.get_discounted_price() or Decimal('0.00')
-        unit_amount_cents = int((price_to_use * 100).quantize(Decimal('1.'), rounding=ROUND_HALF_UP))
+        unit_amount_cents = int((price_to_use * Decimal('100')).quantize(Decimal('1.'), rounding=ROUND_HALF_UP))
 
         if unit_amount_cents <= 0:
             print(f"❌ Producto ID {product_id} tiene precio 0 o negativo. Se omite.")
@@ -472,19 +492,35 @@ def process_payment(request):
     if not line_items:
         return HttpResponse("Error crítico: El carrito está vacío o todos los precios son inválidos.", status=500)
 
-    stripe_coupon_id = request.session.get('stripe_coupon_id')
+    # ====================================================================
+    # 🔑 BLOQUE CRÍTICO CORREGIDO: Sincronización del Cupón para Stripe
+    # ====================================================================
     discount_parameters = []
 
-    if stripe_coupon_id:
+    # ⚠️ Forzamos la sincronización si el cupón de Django es válido.
+    if coupon_obj and coupon_obj.is_valid():
         try:
-            stripe.Coupon.retrieve(stripe_coupon_id)
-            discount_parameters.append({'coupon': stripe_coupon_id})
-        except stripe.InvalidRequestError as e:
-            print(f"⚠️ Cupón Stripe inválido ({stripe_coupon_id}): {e}. Eliminando de la sesión.")
-            messages.warning(request, "El cupón de descuento ya no es válido.")
-            request.session.pop('stripe_coupon_id', None)
-            request.session.pop('coupon_code', None)
+            # Reintentamos obtener o crear el ID de Stripe cada vez
+            temp_stripe_id = get_or_create_stripe_coupon(coupon_obj)
 
+            # 💡 Verificación de seguridad: si el ID no se ve como Stripe, lo descartamos.
+            if temp_stripe_id and (
+                    'promo_' in temp_stripe_id or 'coup_' in temp_stripe_id or 'django_' in temp_stripe_id):
+                stripe_coupon_id = temp_stripe_id
+                request.session['stripe_coupon_id'] = stripe_coupon_id
+                discount_parameters.append({'coupon': stripe_coupon_id})
+            else:
+                # Si get_or_create devolvió None o un código corto no reconocido
+                raise ValueError(f"ID de Stripe inválido devuelto: {temp_stripe_id}")
+
+        except Exception as e:
+            # Si hay un error de sincronización, se limpia la sesión
+            print(f"Error al sincronizar cupón con Stripe antes del checkout: {e}")
+            messages.error(request, "Hubo un error al aplicar el descuento. Inténtalo de nuevo.")
+            request.session.pop('coupon_code', None)
+            request.session.pop('stripe_coupon_id', None)
+
+    # 6. Llamada a la API de Stripe
     try:
         success_url = request.build_absolute_uri(
             reverse('orders:payment_successful')) + '?session_id={CHECKOUT_SESSION_ID}'
@@ -498,22 +534,22 @@ def process_payment(request):
             success_url=success_url,
             cancel_url=cancel_url,
             metadata={
-                'coupon_code': request.session.get('coupon_code', 'N/A'),
+                'coupon_code': coupon_code or 'N/A',
                 'stripe_coupon_id': stripe_coupon_id or 'N/A',
-                'user_id': request.user.id
+                'user_id': request.user.id,
             },
             discounts=discount_parameters
         )
-
         request.session['stripe_session_id'] = checkout_session.id
-
         return redirect(checkout_session.url, code=303)
 
+    # 🔑 CORRECCIÓN DEL ERROR: Cambiar stripe.error.InvalidRequestError
     except stripe.InvalidRequestError as e:
         print(f"❌ ERROR CRÍTICO DE STRIPE (InvalidRequestError): {e}")
         messages.error(request, f"Error al configurar el pago (Stripe error): {e}")
         return redirect('orders:checkout')
 
+    # 🔑 CORRECCIÓN DEL ERROR: Cambiar stripe.error.StripeError (si estaba siendo usado, aunque el error fue en InvalidRequestError)
     except Exception as e:
         print(f"❌ ERROR GENERAL: {e}")
         messages.error(request, "Hubo un error al crear la sesión de pago. Por favor, inténtelo de nuevo.")

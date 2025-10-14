@@ -8,7 +8,7 @@ from django.contrib.auth.decorators import login_required
 import stripe
 
 from .forms import ReviewForm
-from .models import Product, Order, OrderItem, Category, Review
+from .models import Product, Order, OrderItem, Category, Review, Coupon
 from orders.forms import AddToCartForm
 from django.db.models import Q, Avg
 from .models import Product
@@ -272,46 +272,56 @@ def search_results(request):
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
-def get_or_create_stripe_coupon(coupon_obj):
+def get_or_create_stripe_coupon(coupon_obj: Coupon):
     """
-    Verifica si un cupón de Django existe en Stripe. Si no existe, lo crea.
-    Retorna el ID del cupón de Stripe.
+    Busca el ID de cupón de Stripe guardado en la BD. Si no existe o es inválido,
+    lo crea o lo sincroniza con Stripe. Devuelve el ID de Stripe válido.
     """
-    # 1. Intentar buscar el cupón en Stripe por el ID de Django (si lo guardaste)
-    # Si tu modelo Coupon tiene un campo 'stripe_id', úsalo:
-    if coupon_obj.stripe_id:
+
+    # Intentar usar el ID de Stripe ya guardado en la BD
+    if coupon_obj.stripe_coupon_id:
         try:
-            stripe.Coupon.retrieve(coupon_obj.stripe_id)
-            return coupon_obj.stripe_id
-        except stripe.error.InvalidRequestError:
-            # El ID guardado no existe en Stripe, lo recrearemos.
-            pass
+            # 🔑 VERIFICACIÓN: Intentar recuperar para asegurar que no ha sido borrado en Stripe
+            stripe.Coupon.retrieve(coupon_obj.stripe_coupon_id)
+            return coupon_obj.stripe_coupon_id
 
-            # 2. Si no se encuentra, crear el cupón en Stripe
+        # 🔑 CORRECCIÓN: Usar stripe.InvalidRequestError directamente
+        except stripe.InvalidRequestError:
+            # Si el ID ya no existe en Stripe (fue borrado), limpiamos el campo para recrearlo.
+            coupon_obj.stripe_coupon_id = None
+            coupon_obj.save()
 
-    # Adaptar los parámetros de creación según cómo manejas tu descuento (porcentaje o monto fijo)
-    if coupon_obj.discount_type == 'percentage':
-        # Descuento en porcentaje (ej. 30%)
+    # 🔑 Si no tiene ID o se acaba de limpiar, lo creamos
+    try:
+        external_id = f"django_{coupon_obj.code.upper()}_{coupon_obj.discount}"
+
         stripe_coupon = stripe.Coupon.create(
-            percent_off=coupon_obj.value,
+            percent_off=coupon_obj.discount,  # Usamos el porcentaje
             duration='once',
-            id=f"django_{coupon_obj.code}_{coupon_obj.id}"  # Crea un ID único para evitar duplicados
+            id=external_id,  # Usar ID externo único
+            name=f"Descuento {coupon_obj.discount}%"
         )
-    elif coupon_obj.discount_type == 'fixed':
-        # Descuento de monto fijo (ej. $10.00)
-        # El monto debe estar en centavos (ej. 1000 para $10.00)
-        amount_in_cents = int(coupon_obj.value * 100)
-        stripe_coupon = stripe.Coupon.create(
-            amount_off=amount_in_cents,
-            currency='usd',  # O tu moneda base
-            duration='once',
-            id=f"django_{coupon_obj.code}_{coupon_obj.id}"
-        )
-    else:
-        raise ValueError("Tipo de descuento de cupón no soportado por Stripe.")
 
-    # 3. Opcional: Guardar el ID de Stripe de vuelta en tu modelo de Django
-    # coupon_obj.stripe_id = stripe_coupon.id
-    # coupon_obj.save()
+        # 🔑 GUARDAR el ID generado por Stripe (Ej: promo_...)
+        coupon_obj.stripe_coupon_id = stripe_coupon.id
+        coupon_obj.save()
 
-    return stripe_coupon.id
+        return stripe_coupon.id  # Devolvemos el ID de Stripe
+
+    # 🔑 CORRECCIÓN: Usar stripe.StripeError directamente
+    except stripe.StripeError as e:
+        if 'Coupon already exists' in str(e):
+
+            # Si ya existe, intentamos recuperarlo por el ID externo y guardamos su ID oficial
+            try:
+                existing_coupon = stripe.Coupon.retrieve(external_id)
+                coupon_obj.stripe_coupon_id = existing_coupon.id
+                coupon_obj.save()
+                return existing_coupon.id
+            except stripe.InvalidRequestError as e_retrieve:
+                # Si falla al recuperarlo, imprimimos y devolvemos None
+                print(f"ERROR AL RECUPERAR CUPÓN EXISTENTE {external_id}: {e_retrieve}")
+                return None
+
+        print(f"ERROR FATAL AL CREAR CUPÓN EN STRIPE: {e}")
+        return None  # Devolver None en caso de error

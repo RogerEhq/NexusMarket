@@ -2,19 +2,26 @@
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
+from django.utils.text import slugify
 
 from accounts.forms import User
 
 
 class Category(models.Model):
     name = models.CharField(max_length=100)
-    slug = models.SlugField(max_length=100, unique=True)
+    slug = models.SlugField(max_length=100, unique=True, blank=True)  # <-- Añade 'blank=True'
 
     class Meta:
         verbose_name_plural = 'categories'
 
     def __str__(self):
         return self.name
+
+    # 🔑 Nuevo método: Genera el slug automáticamente
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = slugify(self.name)
+        super().save(*args, **kwargs)
 
 
 class Product(models.Model):
@@ -108,12 +115,16 @@ class Coupon(models.Model):
     code = models.CharField(max_length=50, unique=True, verbose_name="Código")
     valid_from = models.DateTimeField(verbose_name="Válido desde")
     valid_to = models.DateTimeField(verbose_name="Válido hasta")
-    discount = models.IntegerField(validators=[MinValueValidator(0), MaxValueValidator(100)],
-                                   verbose_name="Descuento (%)")
+    discount = models.IntegerField(
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        verbose_name="Descuento (%)"
+    )
     active = models.BooleanField(default=True, verbose_name="Activo")
+    stripe_coupon_id = models.CharField(max_length=50, blank=True, null=True)
 
-    def __str__(self):
-        return self.code
+    def is_valid(self):
+        now = timezone.now()
+        return self.active and self.valid_from <= now <= self.valid_to
 
     class Meta:
         verbose_name = "Cupón"
